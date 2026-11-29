@@ -191,7 +191,8 @@ export function battleStage({ boss, members = [], hero = "", pet = null, bg = "c
   const skillTag = h("div", { class: "bs-skill", "aria-hidden": "true" });
   const stage = h("div", { class: "bs-stage" }, cam, skillTag,
     h("div", { class: "bs-hp" }, h("span", { class: "bs-hp-name", text: boss.name }), h("span", { class: "bs-hp-bar" }, hpLag, hpFill), hpText));
-  const root = h("div", { class: "bs" }, stage, msg, h("div", { class: "bs-foot" }, caption, skipBtn, replayBtn));
+  // pre：戦いを始めるか決まるまで。playing：戦いの最中（どちらのあいだも、カードの下の結果は隠す）
+  const root = h("div", { class: "bs pre" }, stage, msg, h("div", { class: "bs-foot" }, caption, skipBtn, replayBtn));
 
   // 立ち絵を WebGL でなめらかに（構えてその場で小さく弾む。大きさは変えない）。使えなければ <img> のまま
   let glr = null;
@@ -564,6 +565,7 @@ export function battleStage({ boss, members = [], hero = "", pet = null, bg = "c
   const start = () => {
     if (!root.isConnected) return ++tries < 300 && requestAnimationFrame(start);
     computePick();
+    root.classList.remove("pre");
     if (pick.length && !reduceMotion) {
       markSeen(); // 途中で画面を離れても、同じ攻撃はもう出さない
       play(pick, startHp);

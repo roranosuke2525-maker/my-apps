@@ -932,3 +932,7 @@ body.habit-mode #status { padding: 4px 10px; }
 body.habit-mode .note-row input, body.habit-mode .note-row .primary { min-height: 34px; }
 body.habit-mode .bottom button { height: 44px; gap: 0; font-size: 9.5px; }
 body.habit-mode .bottom button svg { width: 19px; height: 19px; }
+
+/* 戦いの演出が終わるまで、カードの下のHP・ダメージの結果は見せない */
+.boss-card:has(.bs.pre) > :not(.bs):not(.sub),
+.boss-card:has(.bs.playing) > :not(.bs):not(.sub) { visibility: hidden; }
