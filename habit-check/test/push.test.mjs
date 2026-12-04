@@ -21,3 +21,19 @@ test("チェックずみなら送らず、まだなら1日1回だけ送る", asy
   assert.deepEqual(await runAlerts(env, { now, isDone: async () => false }), []);
   assert.equal(JSON.parse(store.get("alert:2026-11-05")).habit, "◆☼ 浴室乾燥のスイッチを入れる");
 });
+
+test("次回作のアイデア：ためて、新しい順に読み、消せる", async () => {
+  const { default: worker } = await import("../src/worker.js");
+  const store = new Map();
+  const PUSH = { get: async (k) => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); },
+    list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  const env = { PUSH, NOTION_TOKEN: "x", APP_KEY: "k".repeat(16), DATA_SOURCE_ID: "ds" };
+  const req = (method, path, body) => worker.fetch(new Request(`https://app.test${path}`, { method, headers: { Authorization: `Bearer ${env.APP_KEY}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }), env);
+  await req("POST", "/api/ideas", { text: "1つめ" });
+  await new Promise((r) => setTimeout(r, 5));
+  const { ideas } = await (await req("POST", "/api/ideas", { text: "2つめ" })).json();
+  assert.deepEqual(ideas.map((x) => x.text), ["2つめ", "1つめ"]);
+  assert.equal((await req("POST", "/api/ideas", { text: "  " })).status, 400);
+  const after = await (await req("DELETE", `/api/ideas/${encodeURIComponent(ideas[0].id)}`)).json();
+  assert.deepEqual(after.ideas.map((x) => x.text), ["1つめ"]);
+});

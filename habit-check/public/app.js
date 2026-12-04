@@ -1344,6 +1344,7 @@ async function renderMe() {
     typeof p.habitExp === "number" && p.taskExp == null
       ? h("p", { class: "err", text: "タスクEXPが読めません。Notion の DB_タスク管理 に「習慣チェック」を接続すると、Lv にタスクの分が入ります" })
       : null,
+    ideaCard(),
     statsCard(state.data.battle?.stats),
     textCard("ステータス", p.status),
     textCard("なかま", p.party),
@@ -1352,6 +1353,40 @@ async function renderMe() {
     partyGrid(state.data.party?.members, lv),
     p.url ? h("a", { class: "link", href: p.url, target: "_blank", rel: "noopener", style: "text-align:center" }, "Notionで開く") : null,
   )], "me");
+}
+
+// 次回作のアイデア：書きためるだけ（いまのアプリには反映しない）
+function ideaCard() {
+  const list = h("div", { class: "idea-list" });
+  const input = h("textarea", { rows: "2", maxlength: "1000", placeholder: "次回作のアイデアを書く", "aria-label": "次回作のアイデア" });
+  const save = h("button", { type: "button", class: "primary", disabled: true }, "ためる");
+  const count = h("span", { class: "sub" });
+  const draw = (ideas) => {
+    count.textContent = ideas.length ? `${ideas.length}件` : "";
+    list.replaceChildren(...ideas.map((x) => h("div", { class: "idea" },
+      h("span", { class: "idea-text pre", text: x.text }),
+      h("span", { class: "idea-meta" },
+        h("span", { class: "sub", text: jstStamp(x.at) }),
+        h("button", { type: "button", class: "link idea-del", onclick: async (e) => {
+          if (!confirm("このアイデアを消しますか？")) return;
+          e.currentTarget.disabled = true;
+          try { draw((await api("DELETE", `/api/ideas/${encodeURIComponent(x.id)}`)).ideas); } catch (err) { toast(err.message, true); }
+        } }, "消す")),
+    )));
+  };
+  input.addEventListener("input", () => { save.disabled = !input.value.trim(); });
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      draw((await api("POST", "/api/ideas", { text: input.value })).ideas);
+      input.value = "";
+      toast("アイデアをためました");
+    } catch (err) { toast(err.message, true); save.disabled = false; }
+  });
+  api("GET", "/api/ideas").then((r) => draw(r.ideas || [])).catch(() => {});
+  return h("div", { class: "card stack", style: "gap:8px" },
+    h("div", { class: "kv" }, h("h3", { text: "💡 次回作のアイデア" }), count),
+    input, save, list);
 }
 
 // さとしの能力値（これまでの全EXPを4つの型に振り分け。ボスの弱点と同じ能力値が高いほどダメージが少し増える）

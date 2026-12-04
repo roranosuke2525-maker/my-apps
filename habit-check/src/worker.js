@@ -112,6 +112,15 @@ export default {
         const body = await readJson(request);
         return json(await checkBody(notion, env, body));
       }
+      // 次回作のアイデア（書きためるだけ。KV の PUSH に idea:<時刻> で置く）
+      if (url.pathname === "/api/ideas" && request.method === "GET") return json(await listIdeas(env));
+      if (url.pathname === "/api/ideas" && request.method === "POST") return json(await addIdea(env, await readJson(request)));
+      const ideaMatch = decodeURIComponent(url.pathname).match(/^\/api\/ideas\/(idea:[0-9a-z-]+)$/i);
+      if (ideaMatch && request.method === "DELETE") {
+        if (!env.PUSH) throw httpError(503, "保存先（KV）がありません");
+        await env.PUSH.delete(ideaMatch[1]);
+        return json(await listIdeas(env));
+      }
       // 朝のアラート（Web Push）：公開鍵・端末の登録・ためし送り
       if (url.pathname === "/api/push/key" && request.method === "GET") {
         return json({ ready: pushReady(env), key: env.VAPID_PUBLIC_KEY || null });
@@ -580,6 +589,30 @@ async function createReport(notion, env, body) {
     try { drops = await syncDrops(notion, env, [page]); } catch { /* 未接続など */ }
   }
   return { report: summarizeReport(page), drops };
+}
+
+// ---------- 次回作のアイデア ----------
+const IDEA_MAX = 1000;
+async function listIdeas(env) {
+  if (!env.PUSH) return { ideas: [] };
+  const keys = [];
+  let cursor;
+  do {
+    const res = await env.PUSH.list({ prefix: "idea:", cursor });
+    keys.push(...res.keys);
+    cursor = res.list_complete ? undefined : res.cursor;
+  } while (cursor);
+  const ideas = await Promise.all(keys.map(async (k) => ({ id: k.name, ...JSON.parse((await env.PUSH.get(k.name)) || "{}") })));
+  return { ideas: ideas.filter((x) => x.text).sort((a, b) => String(b.at).localeCompare(String(a.at))) };
+}
+async function addIdea(env, body) {
+  if (!env.PUSH) throw httpError(503, "保存先（KV）がありません");
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > IDEA_MAX) throw httpError(400, `アイデアを${IDEA_MAX}字以内で書いてください`);
+  const at = new Date().toISOString();
+  const id = `idea:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  await env.PUSH.put(id, JSON.stringify({ text, at }));
+  return listIdeas(env);
 }
 
 // ほうこくの取り消し：ほうこくの行と、そのほうこくで落ちたそうびを ごみ箱へ（Notion で戻せる）

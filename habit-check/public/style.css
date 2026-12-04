@@ -936,3 +936,10 @@ body.habit-mode .bottom button svg { width: 19px; height: 19px; }
 /* 戦いの演出が終わるまで、カードの下のHP・ダメージの結果は見せない */
 .boss-card:has(.bs.pre) > :not(.bs):not(.sub),
 .boss-card:has(.bs.playing) > :not(.bs):not(.sub) { visibility: hidden; }
+
+/* 次回作のアイデア */
+.idea-list { display: flex; flex-direction: column; gap: 6px; }
+.idea { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); }
+.idea-text { font-size: 14px; }
+.idea-meta { display: flex; justify-content: space-between; align-items: center; }
+.idea-del { font-size: 12px; color: var(--danger); }
