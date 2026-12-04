@@ -203,7 +203,7 @@
     const x = S.stock.find((s) => s.id === id); if (!x || openRefills(id).length) return;
     btn.disabled = true;
     try {
-      await createShopTask({ "名前": `補充:${x.name}`, NEXT: x.link ? "リンクから注文する" : "買う", "枠": x.link ? "☼ 朝" : "🏠 家・外", "補充対象": [x.url], ...(x.link ? { "userDefined:URL": x.link } : {}) });
+      await createShopTask({ "名前": `補充:${x.name}`, NEXT: x.link ? "リンクから注文する" : "買う", "枠": x.link ? "📱スマホ" : "🏠 家・外", "補充対象": [x.url], ...(x.link ? { "userDefined:URL": x.link } : {}) });
       render(); toast(`「${short(x.name)}」を買い物リストに入れました`);
     } catch (err) { btn.disabled = false; toast(`入れられませんでした：${errText(err)}`); }
   }

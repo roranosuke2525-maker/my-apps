@@ -138,7 +138,7 @@
       read: r["📖 すぐ読む"] === "__YES__" || r["📖 すぐ読む"] === true ? "__YES__" : "__NO__",
       goals: (list(r["関連目標"]) || []).map(idOf).filter(Boolean),
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
-      kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
+      why: text(r["💡 AI提案"]), kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
     };
     known.set(t.id, t);
     return t;

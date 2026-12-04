@@ -46,7 +46,11 @@
     if (d.tab) { S.tab = d.tab; if (d.tab !== "db") S.dbOpen = null; render(); return; }
     if (d.gotab) { closeModal(); S.tab = d.gotab; if (d.gotab !== "db") S.dbOpen = null; render(); return; }
     if (d.pulltoday) { const t = known.get(d.pulltoday); if (t) { buzz(); move(t, "today"); } return; }
-    if (d.gostage) { S.tab = "today"; S.stage = d.gostage; render(); return; }
+    if (d.gostage) { S.tab = "today"; S.mev = { today: "today", plan: "later", ai: "ai" }[d.gostage] || "all"; render(); return; }
+    if (d.mev) { const order = ["today", "later", "all", "ai"]; const dir = order.indexOf(d.mev) - order.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
+    if (d.place != null && el.closest(".placebar")) { S.place = d.place; buzz(); render(); return; }
+    if (d.mact) { const [k, id] = d.mact.split(":"); const t = known.get(id); if (t && MOVES[k]) { buzz(); el.closest(".rw")?.classList.add("leaving"); setTimeout(() => move(t, k), reduce ? 0 : 220); } return; }
+    if (d.adopt) { const [id, w] = d.adopt.split("|"); const t = known.get(id); if (t) { buzz(); setProps(t, { "枠": w }, `「${short(t.name, 18)}」は${w}でやろう。採用したよ`); } return; }
     if (d.stage) { S.stage = d.stage; render(); return; }
     if (d.nlens) { S.nextLens = d.nlens; S.nextGroup = ""; render(); return; }
     if (d.ngroup != null && el.closest(".ngroups")) { S.nextGroup = d.ngroup; render(); return; }
@@ -189,6 +193,9 @@
     main.addEventListener("pointerup", end); main.addEventListener("pointercancel", end);
   })();
 
+  // 🗺 ぜんぶ：開いた引き出しを覚える
+  document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
+
   // ================= 階層をスワイプで行き来する =================
   // ページ・DBの中：右へスワイプで1つ戻る／流れの一覧：左右で隣の段／下のタブバー：左右で隣のタブ
   const TABS = ["today", "save", "triage", "ai", "read", "shop", "news", "log", "db"];
@@ -232,22 +239,27 @@
     S.mode = "demo"; known.clear();
     const d = TODAY(); let n = 0;
     const id = () => `d${(++n).toString(16).padStart(31, "0")}`;
-    const mk = (name, status, o = {}) => toTask({ url: `https://www.notion.so/${id()}`, 名前: `（例）${name}`, ステータス: status, NEXT: o.next || "", "買い物の区分": o.kind || null, "価格": o.price ?? null, "date:実行日:start": o.date || null, 枠: o.waku || null, 重さ: o.w || null, 分類タグ: o.tag || null, AIアクション: o.ai || null, 最終更新日時: new Date(Date.now() - (o.age || 1) * 86400e3).toISOString(), createdTime: new Date(Date.now() - (o.made ?? (o.age || 1)) * 86400e3).toISOString(), "userDefined:URL": o.url || "", プロジェクト: o.pj ? JSON.stringify([`https://www.notion.so/${o.pj}`]) : "[]" });
+    const mk = (name, status, o = {}) => toTask({ url: `https://www.notion.so/${id()}`, 名前: `（例）${name}`, ステータス: status, NEXT: o.next || "", "買い物の区分": o.kind || null, "価格": o.price ?? null, "date:実行日:start": o.date || null, 枠: o.waku || null, 重さ: o.w || null, 分類タグ: o.tag || null, AIアクション: o.ai || null, "💡 AI提案": o.why || "", 最終更新日時: new Date(Date.now() - (o.age || 1) * 86400e3).toISOString(), createdTime: new Date(Date.now() - (o.made ?? (o.age || 1)) * 86400e3).toISOString(), "userDefined:URL": o.url || "", プロジェクト: o.pj ? JSON.stringify([`https://www.notion.so/${o.pj}`]) : "[]" });
     const P1 = "a".repeat(32), P2 = "b".repeat(32), P3 = "c".repeat(32);
     S.tasks = [
-      mk("資源ごみを出す", ST.next, { date: d, waku: "☼ 朝", w: "S", tag: "HOME", next: "7:30までに玄関前へ" }),
-      mk("保険の住所変更をWEBで申請する", ST.next, { date: addDays(d, -2), waku: "☼ 朝", w: "S", tag: "MONEY", next: "契約者サービスにログインする" }),
+      mk("資源ごみを出す", ST.next, { date: d, waku: "📱スマホ", w: "S", tag: "HOME", next: "7:30までに玄関前へ" }),
+      mk("保険の住所変更をWEBで申請する", ST.next, { date: addDays(d, -2), waku: "📱スマホ", w: "S", tag: "MONEY", next: "契約者サービスにログインする" }),
+      mk("見守りカメラの候補を2つに絞る", ST.next, { date: d, waku: "💡 AI提案", w: "M", tag: "CHILD", why: "12/05 🎯 目標の一歩：子どもの安全の目標につながる。比較表はもうある", next: "比較表を見て2つに印をつける" }),
+      mk("ふるさと納税の残り枠を確かめる", ST.next, { date: d, waku: "💡 AI提案", w: "S", tag: "MONEY", why: "12/05 📅 日付：年末の締切まで4週間" }),
       mk("ペグボードの棚板を選ぶ", ST.doing, { date: d, waku: "🏠 家・外", w: "L", tag: "HOME", pj: P1, next: "天板から画面上端までの高さを測る" }),
-      mk("家計の振込", ST.next, { date: d, waku: "💻 PC", w: "S", tag: "MONEY", next: "口座へ振り込む" }),
-      mk("歯医者の予約", ST.next, { date: addDays(d, 3), waku: "☼ 朝", w: "S", tag: "HEALTH" }),
-      mk("応援購入を決める（締切）", ST.next, { date: addDays(d, 5), waku: "☼ 朝", w: "S", tag: "TECH" }),
+      mk("家計の振込", ST.next, { date: d, waku: "🖥 家PC", w: "S", tag: "MONEY", next: "口座へ振り込む" }),
+      mk("歯医者の予約", ST.next, { date: addDays(d, 3), waku: "📱スマホ", w: "S", tag: "HEALTH" }),
+      mk("応援購入を決める（締切）", ST.next, { date: addDays(d, 5), waku: "📱スマホ", w: "S", tag: "TECH" }),
+      mk("💴 家計振込（25日給与）", ST.next, { date: addDays(d, 20), waku: "🖥 家PC", w: "S", tag: "MONEY" }),
+      mk("💴 家計振込（25日給与）", ST.next, { date: addDays(d, 51), waku: "🖥 家PC", w: "S", tag: "MONEY" }),
+      mk("💴 家計振込（25日給与）", ST.next, { date: addDays(d, 82), waku: "🖥 家PC", w: "S", tag: "MONEY" }),
       mk("車の点検", ST.next, { date: addDays(d, 9), waku: "🏠 家・外", w: "M", tag: "CAR" }),
-      mk("離乳食の進め方を理解する", ST.next, { waku: "💻 PC", w: "L", tag: "CHILD", age: 10, next: "月齢ごとの量を表にまとめる" }),
-      mk("パスワードの管理先を一本化", ST.next, { waku: "💻 PC", w: "XL", tag: "TECH", age: 18, next: "どちらにするか決める" }),
+      mk("離乳食の進め方を理解する", ST.next, { waku: "💻 社内PC", w: "L", tag: "CHILD", age: 10, next: "月齢ごとの量を表にまとめる" }),
+      mk("パスワードの管理先を一本化", ST.next, { waku: "🖥 家PC", w: "XL", tag: "TECH", age: 18, next: "どちらにするか決める" }),
       mk("傘置きを買うか決める", ST.next, { waku: "🏠 家・外", w: "S", tag: "BUY", age: 9, next: "玄関ドアに磁石が付くか確認" }),
-      mk("施主支給分の見積", ST.doing, { waku: "💻 PC", w: "L", tag: "BUILD", pj: P2, age: 20, next: "メーカー3社に問い合わせる" }),
+      mk("施主支給分の見積", ST.doing, { waku: "💻 社内PC", w: "L", tag: "BUILD", pj: P2, age: 20, next: "メーカー3社に問い合わせる" }),
       ...["常夜灯の材料を買う", "気になるラーメン店", "読みたい本をメモ", "ベランダの掃除道具", "旅行の候補地", "コーヒー豆の次の候補"].map((x, i) => mk(x, ST.inbox, { tag: ["BUY", "FOOD", "BOOK", "HOME", "TRIP", "COFFEE"][i], w: i % 2 ? "S" : "M", age: i + 1, made: i < 2 ? 0 : i })),
-      mk("郵便受けの改善を相談中", ST.wait, { waku: "☼ 朝", w: "M", tag: "BUILD", age: 18, pj: P2 }),
+      mk("郵便受けの改善を相談中", ST.wait, { waku: "📱スマホ", w: "M", tag: "BUILD", age: 18, pj: P2 }),
       mk("住所変更の反映待ち", ST.wait, { w: "S", tag: "HOME", age: 6 }),
       mk("ギター教室を探す", ST.some, { tag: "MUSIC", age: 30 }),
       mk("キャンプ道具をそろえる", ST.some, { tag: "TRIP", age: 22 }),
@@ -256,19 +268,20 @@
       mk("子ども用の自転車", ST.ai, { ai: "🔍✅", tag: "CHILD", age: 2 }),
       mk("ドリッパーを調べる", ST.ai, { ai: "🔍", tag: "COFFEE", age: 0 }),
       mk("電動自転車を市場ごと比較", ST.ai, { ai: "🔬", tag: "BUY", age: 1 }),
+      mk("家電・家財リストを埋める", ST.ai, { ai: "🤖 Museへ", tag: "HOME", next: "Museが型番を調べて入れる", age: 0 }),
       mk("在宅ワークの椅子を決める", ST.ai, { ai: "💬", tag: "HOME", age: 1 }),
     ];
     const BUY = mk("買い物リスト", ST.next, { date: d, waku: "🏠 家・外", w: "S", tag: "BUY", next: "スーパーとドラッグストア" });
     DEMO_BODIES[BUY.id] = "## スーパー\n\n- [x] （例）キャベツ\n- [ ] （例）なす\n- [ ] （例）バナナ\n- [ ] （例）ポン酢\n\t- [ ] （例）ゆず入り\n\n## ドラッグストア\n\n- [ ] （例）おしりふき\n- [ ] （例）ハンドソープ詰め替え";
     S.tasks.push(BUY);
     const ST1 = "5".repeat(31) + "1", ST2 = "5".repeat(31) + "2";
-    S.tasks.push(mk("補充:（例）A＆透明ポリ袋 45L", ST.next, { waku: "☼ 朝", w: "S", tag: "BUY", next: "リンクから注文する", url: "https://example.com" }));
+    S.tasks.push(mk("補充:（例）A＆透明ポリ袋 45L", ST.next, { waku: "📱スマホ", w: "S", tag: "BUY", next: "リンクから注文する", url: "https://example.com" }));
     S.tasks.at(-1).refill = [ST2]; DEMO_BODIES[S.tasks.at(-1).id] = "";
     for (const t of S.tasks) if (t.tag === "BUY" && !(t.id in DEMO_BODIES)) DEMO_BODIES[t.id] = "";
     S.refillDone = {};
     S.stock = [["（例）おむつ Mサイズ", "育児", 6, "毎日", 58, -40], ["（例）ポリ袋 45L", "日用品", 3, "毎週", 10, -20], ["（例）ビタミンD", "サプリ", 1, "毎日", 60, -55], ["（例）食器用洗剤", "消耗品", 1, "毎月", 3, -60], ["（例）コーヒー豆", "食品", 20, "毎日", 200, -8], ["（例）洗顔フォーム", "美容", 0, "", 0, null]]
       .map(([name, cat, use, freq, size, ago], i) => stockCalc({ id: [ST1, ST2][i] || `${"5".repeat(31)}${i + 3}`, url: `https://www.notion.so/${[ST1, ST2][i] || `${"5".repeat(31)}${i + 3}`}`, name, cat, memo: "", link: i === 1 ? "https://example.com" : "", use, freq, size, bought: ago == null ? null : addDays(d, ago), rollup: null, formulaEnd: null }));
-    S.doneToday = [mk("牛乳を買う", ST.done, { w: "S", waku: "🏠 家・外" }), mk("病院の予約", ST.done, { w: "S", waku: "☼ 朝" })];
+    S.doneToday = [mk("牛乳を買う", ST.done, { w: "S", waku: "🏠 家・外" }), mk("病院の予約", ST.done, { w: "S", waku: "📱スマホ" })];
     S.refs = ["コーヒー豆の保存方法", "加湿器の掃除のしかた", "ふるさと納税の上限"].map((x, i) => mk(x, ST.ref, { ai: "🔍✅", tag: ["COFFEE", "HOME", "MONEY"][i], age: i + 2 }));
     S.refs.push(mk("ビルトイン食洗機の比較（45cm）", ST.ref, { ai: "🔍✅", tag: "HOME", age: 12, url: "https://example.com" }));
     for (const t of S.refs.slice(0, 2).concat(S.refs.at(-1))) t.read = "__YES__";
@@ -283,16 +296,16 @@
     S.tasks.filter((t) => /ペグボード|保険の住所/.test(t.name)).forEach((t) => { t.focus = "__YES__"; });
     S.focusSugs = [{ id: "a9".repeat(16), url: "https://www.notion.so/", name: "（例）重点候補", kind: "⭐ 重点候補", reason: "（例）2週間止まっていて、目標「家計を整える」につながります", op: null, pri: 80, date: d, taskIds: [S.tasks.find((t) => /家計の振込/.test(t.name))?.id].filter(Boolean), goalIds: [] }];
     S.journal = [{ id: "8".repeat(32), url: "https://www.notion.so/", name: `（例）${md(addDays(d, -1))} のジャーナル`, date: addDays(d, -1), done: 4, ai: 3, note: "" }];
-    S.tasks.push(mk("タスク診断⑥：次にやるを10件決める＋判断に答える", ST.next, { tag: "AI", waku: "💻 PC", w: "M", next: "判断してほしいことに答える", age: 9 }));
+    S.tasks.push(mk("タスク診断⑥：次にやるを10件決める＋判断に答える", ST.next, { tag: "AI", waku: "💻 社内PC", w: "M", next: "判断してほしいことに答える", age: 9 }));
     S.logs = [["定期実行", "（例）AIリサーチ定時処理", "🔍 2件・💬 1件"], ["定期実行", "（例）ジャーナル作成", "終わった12件"], ["仕組み変更", "（例）SOMEDAYの見直し日をなしに", "AI一括処理・運用マップを更新"], ["定期実行", "（例）朝のニュース収集", "25件"], ["定期実行", "（例）AIリサーチ定時処理", "対象なし"], ["仕組み変更", "（例）DB_アプリを新設", ""], ["定期実行", "（例）タスク運用診断", "第4回"]].map(([event, name, body], i) => ({ id: `${"8".repeat(31)}${i}`, url: "https://www.notion.so/", event, name, body, at: new Date(Date.now() - i * 3600e3 * 5).toISOString() }));
     S.tasks.push(mk("リビング用ゴミ箱（45L・ペダル式）", ST.next, { tag: "BUY", waku: "🏠 家・外", w: "S", next: "置き場所の幅を測る", age: 5, kind: "🏠 家財", price: 6800 }),
-      mk("カーテン（寝室・遮光）", ST.next, { tag: "BUY", waku: "💻 PC", w: "M", next: "窓の幅と高さを測る", age: 3, kind: "🏠 家財", price: 18000 }),
+      mk("カーテン（寝室・遮光）", ST.next, { tag: "BUY", waku: "💻 社内PC", w: "M", next: "窓の幅と高さを測る", age: 3, kind: "🏠 家財", price: 18000 }),
       mk("玄関の傘立て", ST.next, { tag: "BUY", waku: "🏠 家・外", w: "S", age: 9, kind: "🏠 家財", price: 3500 }),
-      mk("見守りカメラ", ST.next, { tag: "BUY", waku: "💻 PC", w: "M", next: "KX-HC750-W か C10 かを決める", age: 2, kind: "🏠 家財", price: 12000 }),
+      mk("見守りカメラ", ST.next, { tag: "BUY", waku: "💻 社内PC", w: "M", next: "KX-HC750-W か C10 かを決める", age: 2, kind: "🏠 家財", price: 12000 }),
       mk("ヨッシー Switch2", ST.some, { tag: "TOY", w: "S", age: 20, kind: "🎮 娯楽", price: 7980, date: "2027-03-31" }),
       mk("木製の豆皿", ST.some, { tag: "COFFEE", w: "S", age: 14, kind: "🎮 娯楽", price: 2400, date: "2027-03-31" }),
       mk("スタジオ用スピーカースタンド", ST.some, { tag: "MUSIC", w: "M", age: 6, kind: "🎮 娯楽", price: 15800, date: "2027-03-31" }),
-      mk("コーヒー豆（次の候補）", ST.next, { tag: "BUY", waku: "☼ 朝", w: "S", age: 1, price: 1900 }));
+      mk("コーヒー豆（次の候補）", ST.next, { tag: "BUY", waku: "📱スマホ", w: "S", age: 1, price: 1900 }));
     S.bought = [mk("食洗機用洗剤", ST.done, { tag: "BUY", date: d, age: 0, kind: "🧴 消耗品", price: 1280 }), mk("ダイニング用コンセント", ST.done, { tag: "BUILD", date: d, age: 2, kind: "🏠 家財", price: 4200 }), mk("ヒップシート", ST.done, { tag: "CHILD", date: addDays(d, -4), age: 4, kind: "🏠 家財", price: 9800 })];
     S.sugs = [
       { id: "a1".repeat(16), url: "https://www.notion.so/", name: "「保険の住所変更」は今日のPC枠で", kind: "📅 日付", reason: "2日遅れています。10分で終わる手続きなので、今日のPC枠に入れると流れが戻ります。", op: { set: { date: TODAY() } }, pri: 90, date: TODAY(), taskIds: [S.tasks.find((t) => t.name.includes("保険"))?.id].filter(Boolean), goalIds: [] },

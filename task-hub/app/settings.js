@@ -19,12 +19,15 @@
   const ST = { next: "⏭ NEXT", doing: "▶️ DOING", wait: "⏳ WAITING", some: "🕰 SOMEDAY", ai: "🤖 AI", inbox: "📥 INBOX", done: "✅ DONE", ref: "📚 REFERENCE" };
   const ALL_STATUSES = [ST.inbox, ST.ai, ST.next, ST.doing, ST.wait, ST.some, ST.ref, ST.done];
   const OPEN_STATUSES = [ST.next, ST.doing, ST.wait, ST.some, ST.ai, ST.inbox];
-  const AIA = ["🔍", "🔬", "💬", "💭", "🔍✅"];
-  const AI_TURN = { "🔍": "ai", "🔬": "ai", "💬": "ai", "💭": "me", "🔍✅": "me", "🛠": "ai", "🛠💭": "me", "🛠✅": "me" };
-  const AI_LABEL = { "🔍": "調べて", "🔬": "徹底調査", "💬": "深掘り（質問票）", "💭": "回答待ち", "🔍✅": "調べ終わった・判定待ち", "🛠": "アプリを直して", "🛠💭": "アプリ修正の質問・回答待ち", "🛠✅": "アプリ修正を反映・確認待ち" };
-  const WAKU = ["☼ 朝", "💻 PC", "🏠 家・外", "作業中"];
+  const AIA = ["🔍", "🔬", "💬", "💭", "🔍✅", "🤖 Museへ"];
+  const AI_TURN = { "🤖 Museへ": "muse", "🔍": "ai", "🔬": "ai", "💬": "ai", "💭": "me", "🔍✅": "me", "🛠": "ai", "🛠💭": "me", "🛠✅": "me" };
+  const AI_LABEL = { "🤖 Museへ": "Museに頼んだ", "🔍": "調べて", "🔬": "徹底調査", "💬": "深掘り（質問票）", "💭": "回答待ち", "🔍✅": "調べ終わった・判定待ち", "🛠": "アプリを直して", "🛠💭": "アプリ修正の質問・回答待ち", "🛠✅": "アプリ修正を反映・確認待ち" };
+  // 枠＝やる場所・手元にあるもの（12/04 の Notion に合わせる）。💡 AI提案 は AI が今日に入れた仮置き（行き先を選ぶと採用）
+  const WAKU = ["💡 AI提案", "💻 社内PC", "📱スマホ", "🖥 家PC", "🏠 家・外"];
+  const AI_WAKU = WAKU[0];
+  const PLACES = WAKU.slice(1);
   const WEIGHTS = ["S", "M", "L", "XL"];
-  const TAGS = ["HOME", "BUILD", "CHILD", "FAMILY", "MONEY", "FOOD", "HEALTH", "BEAUTY", "LEARN", "AI", "TECH", "BOOK", "MUSIC", "COFFEE", "MOVIE", "TRIP", "TOY", "CAR", "WORK", "BUY"];
+  const TAGS = ["HOME", "BUILD", "CHILD", "FAMILY", "MONEY", "FOOD", "HEALTH", "BEAUTY", "LEARN", "AI", "TECH", "BOOK", "MUSIC", "COFFEE", "MOVIE", "TRIP", "TOY", "CAR", "WORK", "BUY", "ROUTINE", "INPUT", "NOTION"];
   // GTD の段。色は CSS の --s-*。今日・予定は実行日で決まる（DB_タスク管理の「今どこ」と同じ規則）
   const STAGES = {
     inbox: { name: "収集", sub: "📥 INBOX：入れただけ・まだ決めていない", c: "var(--s-inbox)" },

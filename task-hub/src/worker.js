@@ -76,7 +76,7 @@ export async function fireRoutine(env, which = "research") {
 // GET /api/widget（合言葉つき）：今日の残り・遅れ・済み・AIの提案の数と、行ごとの「済み」「明日へ」の署名つきURL
 // GET /w/act?op=done|tomorrow|undone&id=…&d=YYYY-MM-DD&s=署名：ウィジェットの✓を押したときに Safari で開く。合言葉は URL に出さず、
 // 合言葉から作った HMAC（その日と翌日まで有効）で守る
-const WAKU_ORDER = ["☼ 朝", "💻 PC", "🏠 家・外", "作業中"];
+const WAKU_ORDER = ["💡 AI提案", "💻 社内PC", "📱スマホ", "🖥 家PC", "🏠 家・外"];
 const SUG_DS = "bceda4df-aaa1-409b-9bb3-93f7ba88fd90";
 const TASK_DS = "21762844-acbe-8075-bbe6-000bcaf22801";
 async function hmac(key, s) {

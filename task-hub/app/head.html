@@ -1228,6 +1228,71 @@ body[data-tab="log"] .fab { display: none !important; }
 .hc-ok > summary::before { content: "🟢"; font-size: 11px; }
 #diaglist { padding-top: 4px; }
 .flash { animation: dgflash 1.2s ease-out; } @keyframes dgflash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* ===== v63：今日タブを Notion の ME と同じ4つの見方に（今日＝場所ごと・これから・ぜんぶ・AI作業） ===== */
+.boxes.mev { grid-template-columns: repeat(4, 1fr) !important; }
+.boxes.mev .bx span { font-size: 11.5px; }
+.boxes.mev + .card, .boxes.mev + .inboxbar { border-top-left-radius: 0; }
+/* いまどこ？（場所のしおり） */
+.placebar { display: flex; align-items: center; gap: 5px; padding: 2px 2px 10px; overflow-x: auto; scrollbar-width: none; }
+.placebar::-webkit-scrollbar { display: none; }
+.placebar .lbl { flex: none; font: 700 12px/1 var(--f-book); color: #6c6152; writing-mode: vertical-rl; letter-spacing: .1em; }
+.placebar .pl { flex: 1 0 auto; min-width: 54px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 6px; border-radius: 10px; border: 1px solid rgba(60, 45, 20, .16); background: color-mix(in srgb, var(--ix, #ddd) 30%, var(--paper)); color: #3b2f22; font-size: 16px; line-height: 1.1; }
+.placebar .pl i { font-style: normal; font-size: 10px; font-family: var(--f-book); }
+.placebar .pl b { font: 700 11px/1 var(--f-book); color: #6c6152; }
+.placebar .pl[aria-pressed="true"] { background: var(--ix, #ddd); border-color: rgba(60, 45, 20, .35); box-shadow: 0 3px 0 rgba(60, 45, 20, .18); transform: translateY(-2px); }
+.placebar .pl[aria-pressed="true"] b { color: #2b2a27; }
+/* ME のカード */
+.mecard { align-items: flex-start !important; }
+.mecard .check { margin-top: 4px; }
+.mecard .mc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mecard .main { text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 0 !important; }
+.mecard .main .sub { color: #5b5246; }
+.mecard .why { font-size: 11.5px; line-height: 1.45; color: #8a4a2a; background: rgba(242, 167, 160, .18); border-radius: 4px; padding: 2px 6px; align-self: flex-start; }
+.mecard .mact { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mecard .mi { flex: 1; min-width: 0; display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--mute); }
+.mecard .mi .late { color: var(--late); font-weight: 700; }
+.mecard .mi .tg { border: 1px solid rgba(60, 45, 20, .2); border-radius: 4px; padding: 0 4px; }
+.mecard .ma { min-height: 40px; min-width: 46px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(60, 45, 20, .22); background: #f7f0de; color: #3b2f22; font: 700 12px/1 var(--f-book); }
+.mecard .ma:active { background: #efe3c4; }
+.mecard.doing { background: linear-gradient(transparent 0 62%, rgba(255, 236, 120, .45) 62% 92%, transparent 92%) 40px 0 / calc(100% - 50px) 1.6em no-repeat; }
+.rw.leaving { transition: opacity .2s, transform .2s; opacity: 0; transform: translateX(-30px); }
+@media (prefers-reduced-motion: reduce) { .rw.leaving { transition: none; } }
+/* AI が入れた：付箋のカードと「どこでやる？」 */
+.sech.aisec { background: rgba(242, 167, 160, .5) !important; }
+.mecard.aiput { background: #fff6c9; margin: 4px 2px 8px; border-radius: 2px; box-shadow: 0 5px 8px -6px rgba(60, 40, 15, .5); transform: rotate(-.4deg); padding: 10px 10px 8px !important; }
+.mecard .adopt { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.mecard .adopt small { width: 100%; font-size: 11px; color: #6c6152; }
+.mecard .adopt .pl { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; background: color-mix(in srgb, var(--ix, #ddd) 45%, var(--paper)); font-size: 15px; line-height: 1.1; padding: 3px 6px; }
+.mecard .adopt .pl i { font-style: normal; font-size: 9.5px; }
+/* 場所ごとのまとまり */
+.plsec > .sech.pl, .plsec > summary { background: color-mix(in srgb, var(--ix, #ddd) 60%, transparent) !important; }
+details.plsec.more { margin: 4px 0; }
+details.plsec.more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 12px; border-radius: 4px; cursor: pointer; list-style: none; font: 700 13px/1 var(--f-book); }
+details.plsec.more > summary::-webkit-details-marker { display: none; }
+details.plsec.more > summary small { color: #6c6152; }
+.sech.other { opacity: .8; }
+/* これから：くり返し */
+.rep { display: inline-block; font-size: 10.5px; font-weight: 700; color: #7a5b00; background: rgba(245, 207, 116, .55); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
+details.repmore { margin: -2px 0 6px 18px; font-size: 12px; color: var(--mute); }
+details.repmore > summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; }
+/* ぜんぶ：ステータスごとの引き出し */
+details.stsec { border-radius: 6px; margin-bottom: 6px; background: rgba(255, 255, 255, .35); }
+details.stsec > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; font: 700 14px/1 var(--f-book); border-bottom: 1px dashed rgba(60, 45, 20, .18); }
+details.stsec > summary::-webkit-details-marker { display: none; }
+details.stsec > summary::after { content: "▾"; color: var(--mute); margin-left: 8px; transition: transform .2s; }
+details.stsec[open] > summary::after { transform: rotate(180deg); }
+details.stsec > summary small { margin-left: auto; color: #6c6152; font-size: 12px; }
+/* AI作業：だれの番 */
+.sech .turn { margin-left: 8px; font-size: 10.5px; padding: 1px 6px; border-radius: 10px; background: rgba(60, 45, 20, .1); }
+.sech .turn.me { background: var(--accent); color: #fbf7ee; }
+.sech .turn.muse { background: var(--ix-judge); color: #2b2a27; }
+
+.placewrap { padding: 0 2px 10px; }
+.placewrap > small { display: block; font: 11px/1.4 var(--f-book); color: #6c6152; margin: 0 2px 4px; }
+.placebar { display: grid !important; grid-template-columns: repeat(5, 1fr); padding: 0 !important; overflow: visible !important; }
+.placebar .pl { min-width: 0 !important; }
+.mecard.aiput .main .nm { font-size: 14px; }
 </style>
 
 <div id="app">
