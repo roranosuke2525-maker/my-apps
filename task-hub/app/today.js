@@ -49,7 +49,7 @@
     return `<div class="rw"><span class="sw l" aria-hidden="true">✓ 完了</span><span class="sw r" aria-hidden="true">翌日 →</span><div class="row mecard${t.status === ST.doing ? " doing" : ""}" data-id="${t.id}" style="--c:${STAGES[stageOf(t)]?.c || "var(--mute)"}">
       <button type="button" class="check" data-done="${t.id}" aria-label="完了にする">✓</button>
       <div class="mc"><button type="button" class="main" data-open="${t.id}"><span class="nm">${t.focus === "__YES__" ? "⭐ " : ""}${esc(t.name)}</span>${t.next ? `<span class="sub">→ ${esc(t.next)}</span>` : ""}${t.why ? `<span class="why">💡 ${esc(t.why)}</span>` : ""}</button>
-      <div class="mact"><span class="mi">${info}</span>${acts ? `<button type="button" class="ma" data-mact="tomorrow:${t.id}">翌日</button><button type="button" class="ma" data-mact="ai:${t.id}">AI</button><button type="button" class="ma" data-mact="some:${t.id}">保留</button>` : ""}</div></div></div></div>`;
+      <div class="mact"><span class="mi">${info}</span>${acts ? `<button type="button" class="ma" data-mact="tomorrow:${t.id}">翌日</button><button type="button" class="ma" data-mact="ai:${t.id}">AI</button><button type="button" class="ma" data-mact="some:${t.id}">保留</button><button type="button" class="ma zs" data-split="${t.id}" aria-label="小さく分けてひとつずつ">🪶</button>` : ""}</div></div></div></div>`;
   }
   // AI が入れたカード：行き先（場所）を押すと採用。保留も選べる
   function aiCard(t) {
@@ -64,6 +64,7 @@
     const by = new Map([...PLACES, ""].map((p) => [p, []]));
     for (const t of mine) by.get(PLACES.includes(t.waku) ? t.waku : "")?.push(t);
     let html = `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" data-ix="${PLACE_IX[p]}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
+    if (mine.length) html += `<button type="button" class="zentry" data-split=""><span>🪶 重いな…と思ったら「ひとつずつ」</span><small>1つ選んで小さく分け、目の前の一歩だけやる ›</small></button>`;
     if (aiPut.length) html += secHead("💡 AIが今日に入れた（場所を選ぶと採用）", aiPut.length, " aisec") + aiPut.map(aiCard).join("");
     const sec = (p, open = true) => { const ts = by.get(p); if (!ts.length) return ""; const name = p || "📍 場所なし"; return open ? `<div class="plsec" data-ix="${PLACE_IX[p]}">${secHead(name, ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>` : `<details class="plsec more" data-ix="${PLACE_IX[p]}"><summary>${esc(name)}<small>${ts.length}</small></summary>${ts.map((t) => meCard(t)).join("")}</details>`; };
     if (here) { html += sec(here); const rest = [...PLACES, ""].filter((p) => p !== here && by.get(p).length); if (rest.length) html += `<div class="sech other"><span>ほかの場所</span><small>${rest.reduce((n, p) => n + by.get(p).length, 0)}</small></div>` + rest.map((p) => sec(p, false)).join(""); }

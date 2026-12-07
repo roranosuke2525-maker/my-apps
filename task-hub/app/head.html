@@ -1293,6 +1293,32 @@ details.stsec > summary small { margin-left: auto; color: #6c6152; font-size: 12
 .placebar { display: grid !important; grid-template-columns: repeat(5, 1fr); padding: 0 !important; overflow: visible !important; }
 .placebar .pl { min-width: 0 !important; }
 .mecard.aiput .main .nm { font-size: 14px; }
+
+/* ===== v64：🪶 ひとつずつ（重いタスクを小さな一歩に分けて1つずつ） ===== */
+.zentry { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px; margin: 0 0 10px; padding: 8px 12px; border-radius: 4px; border: 1.5px dashed rgba(60, 45, 20, .3); background: rgba(201, 184, 230, .25); color: #3b2f22; text-align: left; }
+.zentry span { font: 700 14px/1.3 var(--f-book); } .zentry small { font-size: 11.5px; color: #6c6152; }
+.mecard .ma.zs { min-width: 40px; padding: 0 8px; font-size: 16px; }
+.zintro { font-size: 13px; line-height: 1.6; margin: 0 0 10px; }
+.zpick { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow: auto; }
+.zpick button { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; min-height: 48px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(60, 45, 20, .18); background: var(--paper); color: var(--ink); }
+.zpick .w { grid-row: span 2; align-self: center; text-align: center; font: 700 13px/28px var(--f-book); border-radius: 50%; width: 30px; height: 30px; background: #efe6d2; }
+.zpick .wXL, .zpick .wL { background: rgba(242, 167, 160, .6); }
+.zpick .nm { font-size: 14px; font-weight: 700; } .zpick small { font-size: 11.5px; color: var(--mute); }
+.zsheet { display: flex; flex-direction: column; gap: 10px; }
+.zhead { display: flex; flex-direction: column; gap: 4px; } .zhead b { font: 700 16px/1.4 var(--f-book); } .zhead small { font-size: 11.5px; color: var(--mute); }
+.zbar { height: 8px; border-radius: 4px; background: rgba(60, 45, 20, .1); overflow: hidden; } .zbar i { display: block; height: 100%; background: var(--ix-done); transition: width .4s; }
+.znow { padding: 18px 14px; border-radius: 3px; background: #fff6c9; box-shadow: 0 6px 10px -6px rgba(60, 40, 15, .5); transform: rotate(-.6deg); display: flex; flex-direction: column; gap: 6px; }
+.znow small { font-size: 11.5px; color: #6c6152; } .znow b { font: 700 20px/1.5 var(--f-book); color: #2b2a27; }
+.zacts { display: flex; gap: 6px; flex-wrap: wrap; } .zacts .btn { flex: 1 0 auto; min-height: 44px; }
+.zacts.big .btn { min-height: 56px; font-size: 17px; }
+.ztm.on { background: var(--accent) !important; color: #fbf7ee !important; }
+.zask { font-size: 14px; line-height: 1.6; }
+#zsteps { width: 100%; min-height: 120px; border-radius: 6px; border: 1px solid rgba(60, 45, 20, .25); background: #fffef8; padding: 10px; font-size: 15px; line-height: 1.7; color: var(--ink); background-image: repeating-linear-gradient(transparent 0 25px, rgba(47, 93, 138, .12) 25px 26px); background-position: 0 9px; }
+.zhint { font-size: 11.5px; color: var(--mute); }
+.zdone { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0; font-size: 34px; } .zdone b { font: 700 17px/1.4 var(--f-book); } .zdone span { font-size: 13px; color: var(--mute); }
+details.zall > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--mute); }
+.zrow { font-size: 13px; padding: 4px 2px; border-bottom: 1px dashed rgba(60, 45, 20, .12); } .zrow.done { color: var(--mute); text-decoration: line-through; } .zrow.cur { font-weight: 700; }
+details.zall .btn { margin-top: 6px; min-height: 40px; }
 </style>
 
 <div id="app">

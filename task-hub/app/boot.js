@@ -49,6 +49,7 @@
     if (d.gostage) { S.tab = "today"; S.mev = { today: "today", plan: "later", ai: "ai" }[d.gostage] || "all"; render(); return; }
     if (d.mev) { const order = ["today", "later", "all", "ai"]; const dir = order.indexOf(d.mev) - order.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
     if (d.place != null && el.closest(".placebar")) { S.place = d.place; buzz(); render(); return; }
+    if (d.split != null && !el.closest("#modal")) { buzz(); if (d.split) zOpen(d.split); else zPick(); return; }
     if (d.mact) { const [k, id] = d.mact.split(":"); const t = known.get(id); if (t && MOVES[k]) { buzz(); el.closest(".rw")?.classList.add("leaving"); setTimeout(() => move(t, k), reduce ? 0 : 220); } return; }
     if (d.adopt) { const [id, w] = d.adopt.split("|"); const t = known.get(id); if (t) { buzz(); setProps(t, { "枠": w }, `「${short(t.name, 18)}」は${w}でやろう。採用したよ`); } return; }
     if (d.stage) { S.stage = d.stage; render(); return; }
