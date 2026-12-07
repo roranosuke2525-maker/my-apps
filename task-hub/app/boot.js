@@ -333,7 +333,8 @@
   const snap = store.get("snap");
   if (snap?.tasks?.length) {
     Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], loadedAt: snap.at });
-    for (const t of [...S.tasks, ...S.refs, ...S.doneToday, ...S.readList]) known.set(t.id, t);
+    for (const t of [...S.tasks, ...S.refs, ...S.doneToday]) known.set(t.id, t);
+    S.readList = S.readList.map((t) => known.get(t.id) || (known.set(t.id, t), t));
     if (jst(snap.at) !== TODAY()) S.doneToday = [];
   }
   try { const h = location.hash.slice(1); if (["today", "flow", "save", "ai", "read", "triage", "shop", "news", "log", "db"].includes(h)) S.tab = h === "flow" ? "today" : h; } catch { /* なし */ }

@@ -24,14 +24,15 @@
     for (const [k, v] of Object.entries(props)) { const f = FIELD[k]; if (f) t[f] = v === "" ? null : v; }
     t.edited = new Date().toISOString();
     // 済み・資料は別の置き場へ
-    const inTasks = S.tasks.includes(t), inDone = S.doneToday.includes(t), inRef = S.refs.includes(t);
+    const drop = (L) => { for (let i = L.length - 1; i >= 0; i--) if (L[i] === t || L[i].id === t.id) L.splice(i, 1); };
     const want = t.status === ST.done ? "done" : t.status === ST.ref ? "ref" : "tasks";
-    if (want !== "tasks" && inTasks) S.tasks.splice(S.tasks.indexOf(t), 1);
-    if (want !== "done" && inDone) S.doneToday.splice(S.doneToday.indexOf(t), 1);
-    if (want !== "ref" && inRef) S.refs.splice(S.refs.indexOf(t), 1);
-    if (want === "tasks" && !S.tasks.includes(t)) S.tasks.push(t);
-    if (want === "done" && !inDone) S.doneToday.unshift(t);
-    if (want === "ref" && !inRef) S.refs.unshift(t);
+    if (want !== "tasks") drop(S.tasks);
+    if (want !== "done") drop(S.doneToday);
+    if (want !== "ref") drop(S.refs);
+    const has = (L) => L.some((x) => x === t || x.id === t.id);
+    if (want === "tasks" && !has(S.tasks)) S.tasks.push(t);
+    if (want === "done" && !has(S.doneToday)) S.doneToday.unshift(t);
+    if (want === "ref" && !has(S.refs)) S.refs.unshift(t);
   }
   // プロパティを書き換える（先に画面を変え、失敗したら戻す）。undo を付けると「取り消す」が出る
   async function setProps(t, props, msg, { undo = true, quiet = false } = {}) {

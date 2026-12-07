@@ -1557,6 +1557,8 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
       why: text(r["💡 AI提案"]), kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
     };
+    const prev = known.get(t.id);
+    if (prev && prev !== t) { Object.assign(prev, t); return prev; }
     known.set(t.id, t);
     return t;
   }
@@ -2319,14 +2321,15 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
     for (const [k, v] of Object.entries(props)) { const f = FIELD[k]; if (f) t[f] = v === "" ? null : v; }
     t.edited = new Date().toISOString();
     // 済み・資料は別の置き場へ
-    const inTasks = S.tasks.includes(t), inDone = S.doneToday.includes(t), inRef = S.refs.includes(t);
+    const drop = (L) => { for (let i = L.length - 1; i >= 0; i--) if (L[i] === t || L[i].id === t.id) L.splice(i, 1); };
     const want = t.status === ST.done ? "done" : t.status === ST.ref ? "ref" : "tasks";
-    if (want !== "tasks" && inTasks) S.tasks.splice(S.tasks.indexOf(t), 1);
-    if (want !== "done" && inDone) S.doneToday.splice(S.doneToday.indexOf(t), 1);
-    if (want !== "ref" && inRef) S.refs.splice(S.refs.indexOf(t), 1);
-    if (want === "tasks" && !S.tasks.includes(t)) S.tasks.push(t);
-    if (want === "done" && !inDone) S.doneToday.unshift(t);
-    if (want === "ref" && !inRef) S.refs.unshift(t);
+    if (want !== "tasks") drop(S.tasks);
+    if (want !== "done") drop(S.doneToday);
+    if (want !== "ref") drop(S.refs);
+    const has = (L) => L.some((x) => x === t || x.id === t.id);
+    if (want === "tasks" && !has(S.tasks)) S.tasks.push(t);
+    if (want === "done" && !has(S.doneToday)) S.doneToday.unshift(t);
+    if (want === "ref" && !has(S.refs)) S.refs.unshift(t);
   }
   // プロパティを書き換える（先に画面を変え、失敗したら戻す）。undo を付けると「取り消す」が出る
   async function setProps(t, props, msg, { undo = true, quiet = false } = {}) {
@@ -5355,7 +5358,8 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
   const snap = store.get("snap");
   if (snap?.tasks?.length) {
     Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], loadedAt: snap.at });
-    for (const t of [...S.tasks, ...S.refs, ...S.doneToday, ...S.readList]) known.set(t.id, t);
+    for (const t of [...S.tasks, ...S.refs, ...S.doneToday]) known.set(t.id, t);
+    S.readList = S.readList.map((t) => known.get(t.id) || (known.set(t.id, t), t));
     if (jst(snap.at) !== TODAY()) S.doneToday = [];
   }
   try { const h = location.hash.slice(1); if (["today", "flow", "save", "ai", "read", "triage", "shop", "news", "log", "db"].includes(h)) S.tab = h === "flow" ? "today" : h; } catch { /* なし */ }

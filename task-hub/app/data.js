@@ -140,6 +140,8 @@
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
       why: text(r["💡 AI提案"]), kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
     };
+    const prev = known.get(t.id);
+    if (prev && prev !== t) { Object.assign(prev, t); return prev; }
     known.set(t.id, t);
     return t;
   }
