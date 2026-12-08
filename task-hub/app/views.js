@@ -13,7 +13,7 @@
     muse: { label: "Museに頼む（🤖）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🤖 Museへ" }) },
     thorough: { label: "AIに徹底調査（🔬）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🔬" }) },
   };
-  const FIELD = { "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
+  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
   function propsBefore(t, props) {
     const out = {};
     for (const k of Object.keys(props)) { if (k === "date:実行日:is_datetime") continue; const f = FIELD[k]; if (f) out[k] = t[f] ?? null; }
@@ -153,7 +153,7 @@
     const st = stageOf(t); const m = metaOf(t);
     // 今日の一覧では「今日」の代わりに重さ（S/M/L/XL）を出す
     if (meta === "weight") m.tx = t.weight || "";
-    const nmPre = t.status === ST.doing ? `<i class="doing" aria-label="作業中">▶</i>` : "";
+    const nmPre = (t.status === ST.doing ? `<i class="doing" aria-label="作業中">▶</i>` : "") + (t.go === "__YES__" ? `<i class="gob" title="実装GO">🚀</i>` : "");
     const sub = t.ai && t.status === ST.ai ? `<span class="ai-mark">${t.ai}</span> ${esc(AI_LABEL[t.ai] || "")}` : esc(t.next || t.tag || "");
     return `<div class="rw"><span class="sw l" aria-hidden="true">✓ 済み</span><span class="sw r" aria-hidden="true">明日 →</span><div class="row" data-id="${t.id}" style="--c:${STAGES[st]?.c || "var(--mute)"}">${check ? `<button type="button" class="check${t.status === ST.done ? " on" : ""}" data-done="${t.id}" aria-label="済みにする">✓</button>` : leadHtml(t)}
       <button type="button" class="main" data-open="${t.id}"><span class="nm">${nmPre}${esc(t.name)}</span><span class="sub">${sub}</span></button>${t.link ? `<a class="lnk" href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="URLを開く">🔗</a>` : ""}<button type="button" class="meta qbtn${m.late ? " late" : ""}" data-quick="${t.id}" aria-label="日付・状態を変える"><span>${esc(m.tx)}<i aria-hidden="true">▾</i></span>${t.edited ? `<small class="upd">${esc(updTx(t))}</small>` : ""}</button></div></div>`;

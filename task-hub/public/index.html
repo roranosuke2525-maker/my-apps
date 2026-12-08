@@ -1319,6 +1319,11 @@ details.stsec > summary small { margin-left: auto; color: #6c6152; font-size: 12
 details.zall > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--mute); }
 .zrow { font-size: 13px; padding: 4px 2px; border-bottom: 1px dashed rgba(60, 45, 20, .12); } .zrow.done { color: var(--mute); text-decoration: line-through; } .zrow.cur { font-weight: 700; }
 details.zall .btn { margin-top: 6px; min-height: 40px; }
+
+/* ===== v66：🚀 実装GO ===== */
+.gob { font-style: normal; margin-right: 3px; }
+.gotgl { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1.5px dashed rgba(60, 45, 20, .35); background: transparent; color: var(--ink); font-size: 13px; font-weight: 700; }
+.gotgl.on { border-style: solid; border-color: var(--accent); background: rgba(176, 65, 47, .1); color: var(--accent); }
 </style>
 
 <div id="app">
@@ -1555,7 +1560,7 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
       read: r["📖 すぐ読む"] === "__YES__" || r["📖 すぐ読む"] === true ? "__YES__" : "__NO__",
       goals: (list(r["関連目標"]) || []).map(idOf).filter(Boolean),
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
-      why: text(r["💡 AI提案"]), kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
+      why: text(r["💡 AI提案"]), go: r["🚀 実装GO"] === "__YES__" || r["🚀 実装GO"] === true ? "__YES__" : "__NO__", kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
     };
     const prev = known.get(t.id);
     if (prev && prev !== t) { Object.assign(prev, t); return prev; }
@@ -2310,7 +2315,7 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
     muse: { label: "Museに頼む（🤖）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🤖 Museへ" }) },
     thorough: { label: "AIに徹底調査（🔬）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🔬" }) },
   };
-  const FIELD = { "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
+  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
   function propsBefore(t, props) {
     const out = {};
     for (const k of Object.keys(props)) { if (k === "date:実行日:is_datetime") continue; const f = FIELD[k]; if (f) out[k] = t[f] ?? null; }
@@ -2450,7 +2455,7 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
     const st = stageOf(t); const m = metaOf(t);
     // 今日の一覧では「今日」の代わりに重さ（S/M/L/XL）を出す
     if (meta === "weight") m.tx = t.weight || "";
-    const nmPre = t.status === ST.doing ? `<i class="doing" aria-label="作業中">▶</i>` : "";
+    const nmPre = (t.status === ST.doing ? `<i class="doing" aria-label="作業中">▶</i>` : "") + (t.go === "__YES__" ? `<i class="gob" title="実装GO">🚀</i>` : "");
     const sub = t.ai && t.status === ST.ai ? `<span class="ai-mark">${t.ai}</span> ${esc(AI_LABEL[t.ai] || "")}` : esc(t.next || t.tag || "");
     return `<div class="rw"><span class="sw l" aria-hidden="true">✓ 済み</span><span class="sw r" aria-hidden="true">明日 →</span><div class="row" data-id="${t.id}" style="--c:${STAGES[st]?.c || "var(--mute)"}">${check ? `<button type="button" class="check${t.status === ST.done ? " on" : ""}" data-done="${t.id}" aria-label="済みにする">✓</button>` : leadHtml(t)}
       <button type="button" class="main" data-open="${t.id}"><span class="nm">${nmPre}${esc(t.name)}</span><span class="sub">${sub}</span></button>${t.link ? `<a class="lnk" href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="URLを開く">🔗</a>` : ""}<button type="button" class="meta qbtn${m.late ? " late" : ""}" data-quick="${t.id}" aria-label="日付・状態を変える"><span>${esc(m.tx)}<i aria-hidden="true">▾</i></span>${t.edited ? `<small class="upd">${esc(updTx(t))}</small>` : ""}</button></div></div>`;
@@ -2909,7 +2914,7 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
     const info = [late ? `<span class="late">遅れ ${diffDays(t.date, d)}日</span>` : t.date && t.date > d ? `<span>${esc(metaOf(t).tx)}</span>` : "", t.tag ? `<span class="tg">${esc(t.tag)}</span>` : "", t.weight ? `<span class="tg">${esc(t.weight)}</span>` : "", pj ? `<span class="pj">📁 ${esc(short(pj, 12))}</span>` : "", kids ? `<span>🛒 ${kids}</span>` : ""].join("");
     return `<div class="rw"><span class="sw l" aria-hidden="true">✓ 完了</span><span class="sw r" aria-hidden="true">翌日 →</span><div class="row mecard${t.status === ST.doing ? " doing" : ""}" data-id="${t.id}" style="--c:${STAGES[stageOf(t)]?.c || "var(--mute)"}">
       <button type="button" class="check" data-done="${t.id}" aria-label="完了にする">✓</button>
-      <div class="mc"><button type="button" class="main" data-open="${t.id}"><span class="nm">${t.focus === "__YES__" ? "⭐ " : ""}${esc(t.name)}</span>${t.next ? `<span class="sub">→ ${esc(t.next)}</span>` : ""}${t.why ? `<span class="why">💡 ${esc(t.why)}</span>` : ""}</button>
+      <div class="mc"><button type="button" class="main" data-open="${t.id}"><span class="nm">${t.go === "__YES__" ? `<i class="gob" title="実装GO">🚀</i>` : ""}${t.focus === "__YES__" ? "⭐ " : ""}${esc(t.name)}</span>${t.next ? `<span class="sub">→ ${esc(t.next)}</span>` : ""}${t.why ? `<span class="why">💡 ${esc(t.why)}</span>` : ""}</button>
       <div class="mact"><span class="mi">${info}</span>${acts ? `<button type="button" class="ma" data-mact="tomorrow:${t.id}">翌日</button><button type="button" class="ma" data-mact="ai:${t.id}">AI</button><button type="button" class="ma" data-mact="some:${t.id}">保留</button><button type="button" class="ma zs" data-split="${t.id}" aria-label="小さく分けてひとつずつ">🪶</button>` : ""}</div></div></div></div>`;
   }
   // AI が入れたカード：行き先（場所）を押すと採用。保留も選べる
@@ -3211,6 +3216,7 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
       const pj = S.projects.filter((p) => t.projects.includes(p.id));
       return `${quickHtml(t)}<dl class="props"><dt>ステータス</dt><dd>${sel("ステータス", ALL_STATUSES, t.status, false)}</dd>
         <dt>AIアクション</dt><dd>${sel("AIアクション", AIA, t.ai)} <span class="mute" style="font-size:11.5px">${t.ai ? AI_LABEL[t.ai] : ""}</span></dd>
+        <dt>🚀 実装GO</dt><dd><button type="button" class="gotgl${t.go === "__YES__" ? " on" : ""}" data-implgo="${t.id}" aria-pressed="${t.go === "__YES__"}">${t.go === "__YES__" ? "🚀 GO（次の定時処理で実装）" : "□ 実装までお願いする"}</button><span class="mute" style="font-size:11px;display:block">${t.go === "__YES__" ? `🔍と一緒に拾われ、済めば外れる・次の定時処理 ${nextRun()}` : "押すと 🔍 も付けて AI に預ける"}</span></dd>
         <dt>最終更新</dt><dd class="mute" style="font-size:12.5px">${esc(updTx(t, true))}</dd>
         <dt>実行日</dt><dd><input type="date" data-prop="date:実行日:start" value="${t.date || ""}" aria-label="実行日">${t.date ? `<button type="button" class="mute" data-cleardate="1" style="font-size:12px;padding:0 6px">外す</button>` : ""}</dd>
         <dt>次の一歩</dt><dd><input type="text" data-prop="NEXT" value="${esc(t.next || "")}" placeholder="（空）" aria-label="次の一歩"></dd>
@@ -5075,6 +5081,8 @@ details.zall .btn { margin-top: 6px; min-height: 40px; }
     if (d.mev) { const order = ["today", "later", "all", "ai"]; const dir = order.indexOf(d.mev) - order.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
     if (d.place != null && el.closest(".placebar")) { S.place = d.place; buzz(); render(); return; }
     if (d.split != null && !el.closest("#modal")) { buzz(); if (d.split) zOpen(d.split); else zPick(); return; }
+    if (d.implgo) { const t = known.get(d.implgo); if (!t) return; buzz(); const on = t.go !== "__YES__";
+      setProps(t, on ? { "🚀 実装GO": "__YES__", "ステータス": ST.ai, "AIアクション": "🔍" } : { "🚀 実装GO": "__NO__" }, on ? `🚀 実装GO。次の定時処理（${nextRun()}）で実装までやってもらうよ` : "実装GOを外したよ").then(() => { if (PG?.task === t && $("#pprops")) { $("#pprops").innerHTML = propsHtml(); drawAiBar(); } }); return; }
     if (d.mact) { const [k, id] = d.mact.split(":"); const t = known.get(id); if (t && MOVES[k]) { buzz(); el.closest(".rw")?.classList.add("leaving"); setTimeout(() => move(t, k), reduce ? 0 : 220); } return; }
     if (d.adopt) { const [id, w] = d.adopt.split("|"); const t = known.get(id); if (t) { buzz(); setProps(t, { "枠": w }, `「${short(t.name, 18)}」は${w}でやろう。採用したよ`); } return; }
     if (d.stage) { S.stage = d.stage; render(); return; }
