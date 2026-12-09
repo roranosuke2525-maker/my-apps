@@ -134,3 +134,8 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 9; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-size: 0.9rem; max-width: 90vw; box-shadow: var(--shadow); }
 .empty-note { text-align: center; color: var(--ink-2); padding: 24px 8px; }
+
+.quote.check { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 10px; cursor: pointer; }
+.quote.check input { width: 22px; min-height: 22px; margin-top: 6px; flex: none; }
+.quote.check blockquote { flex: 1; min-width: 0; font-size: 0.95rem; }
+.quote.check .quote-meta { width: 100%; padding-left: 32px; }

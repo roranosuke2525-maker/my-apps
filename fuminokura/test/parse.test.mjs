@@ -73,3 +73,36 @@ test("ショートカット用のコード：Amazon 以外のページでは案�
   });
   assert.match(got, /read\.amazon\.co\.jp\/notebook/);
 });
+
+test("Kindle の貼り付け：メモとハイライトのコピーを読む", () => {
+  const t = "見本の本\n作家 一\n黄色のハイライト | 位置: 120\n見本の一文です。\nメモ: 大事\n黄色のハイライト | ページ: 15 | 位置: 300\n二つ目の線。";
+  const [g] = P.parseKindle(t);
+  assert.equal(g.title, "見本の本");
+  assert.equal(g.items.length, 2);
+  assert.deepEqual([g.items[0].loc, g.items[0].memo, g.items[1].page], ["120", "大事", 15]);
+});
+
+test("Kindle の貼り付け：My Clippings.txt は本ごとに分ける", () => {
+  const t = "見本の本 (作家 一)\n- ハイライト 位置 40-41 | 追加日\n\n最初の線\n==========\n別の本 (作家 二)\n- ハイライト 位置 5\n\n別の線\n==========";
+  const gs = P.parseKindle(t);
+  assert.deepEqual(gs.map((g) => g.title), ["見本の本", "別の本"]);
+  assert.equal(gs[0].items[0].loc, "40-41");
+});
+
+test("ショートカット用のコード：本の一覧が無いときは開いている1冊だけ送る", async () => {
+  const code = P.kindleShortcutCode("https://app.test/api/kindle-sync", "abc");
+  const el = (map) => ({ querySelector: (s) => map[s] || null });
+  const row = el({ "#highlight": { textContent: "線の文" }, "#note": null, "#annotationHighlightHeader": { textContent: "黄色のハイライト | 位置: 9" }, "#kp-annotation-location": { value: "9" } });
+  const lib = { querySelectorAll: () => [], querySelector: () => null };
+  const sent = [];
+  const doc = { ...lib, querySelectorAll: (s) => (s === ".a-row.a-spacing-base" ? [row] : []), querySelector: (s) => (s === "h3.kp-notebook-metadata" ? { textContent: "見本の本" } : null) };
+  const got = await new Promise((resolve) => {
+    const fn = new Function("completion", "location", "document", "fetch", "DOMParser", code);
+    const parser = function () { this.parseFromString = () => lib; };
+    const f = async (u, init) => { if (init?.method === "POST") { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ added: 1, dup: 0, pending: [], title: "見本の本" }) }; } return { ok: true, text: async () => "" }; };
+    fn(resolve, { hostname: "read.amazon.co.jp", origin: "https://read.amazon.co.jp" }, doc, f, parser);
+  });
+  assert.match(got, /開いている1冊に 1件/);
+  assert.equal(sent[0].book.title, "見本の本");
+  assert.equal(sent[0].items[0].text, "線の文");
+});
