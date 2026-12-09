@@ -12,6 +12,7 @@
 | `fuminokura/` | 文の蔵 | Worker＋Notion API（PWA・iPhone のショートカット2本）。しおりの後継 |
 | `shiori/` | しおり（引退） | Worker＋Notion API |
 | `task-hub/` | 今どこ | Worker＋Notion API（アーティファクト版も）。画面は `app/` を `scripts/build.mjs` でまとめる |
+| `koe-nikki/` | こえ日記 | Worker＋Notion API＋Gemini API（PWA・声の会話は Live API に画面から直接） |
 | `trip-shiori/` | 旅のしおり | Worker＋Notion API（PWA・圏外対応） |
 | `tools/notion.mjs` | Notion の道具 | 連携ツールの無いセッション用（`task-hub/src/worker.js` を使う） |
 
