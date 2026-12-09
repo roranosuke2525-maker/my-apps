@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>文の蔵</title>
+  <meta name="theme-color" content="#f4efe4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="文の蔵">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <button type="button" id="back" class="icon-btn" aria-label="もどる" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h1 id="title">文の蔵</h1>
+    <button type="button" id="reload" class="icon-btn" aria-label="Notion から読み直す">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <!-- 合言葉 -->
+    <section id="v-login" class="view" hidden>
+      <form id="login-form" class="card form">
+        <h2>合言葉を入れてください</h2>
+        <p class="note">Worker に設定した APP_KEY（16文字以上）。この端末のブラウザにだけ覚えておきます。</p>
+        <input id="key" type="password" autocomplete="current-password" required minlength="16" placeholder="合言葉" aria-label="合言葉">
+        <button type="submit" class="btn">開く</button>
+      </form>
+    </section>
+
+    <!-- 本棚 -->
+    <section id="v-shelf" class="view" hidden>
+      <input id="shelf-q" type="search" class="search" placeholder="書名・著者で探す" aria-label="書名・著者で探す">
+      <div id="shelf" class="shelf"></div>
+    </section>
+
+    <!-- 本の詳細 -->
+    <section id="v-book" class="view" hidden>
+      <div id="book-head" class="book-head"></div>
+      <div id="book-list" class="cards"></div>
+    </section>
+
+    <!-- ハイライト（全部の本） -->
+    <section id="v-lines" class="view" hidden>
+      <form id="lines-form" class="search-row">
+        <input id="lines-q" type="search" class="search" placeholder="文字で探す（引用・メモ）" aria-label="文字で探す">
+        <button type="submit" class="btn small">探す</button>
+      </form>
+      <div id="lines" class="cards"></div>
+      <button type="button" id="lines-more" class="btn ghost" hidden>もっと見る</button>
+    </section>
+
+    <!-- 追加 -->
+    <section id="v-add" class="view" hidden>
+      <div class="big-btns">
+        <a id="go-kindle" class="big-btn" href="https://read.amazon.co.jp/notebook" target="_blank" rel="noopener">
+          <span class="big-ico" aria-hidden="true">📱</span><b>Kindle</b><small>Safari で開いて 共有 →「Kindleを取り込む」</small>
+        </a>
+        <a id="go-paper" class="big-btn" href="#">
+          <span class="big-ico" aria-hidden="true">📷</span><b>紙の本</b><small>ショートカット「紙の本を撮る」</small>
+        </a>
+      </div>
+      <button type="button" id="paste-scan" class="btn ghost">コピーした文字から取り込む</button>
+
+      <form id="manual" class="card form">
+        <h2>手で入れる</h2>
+        <label>本<select id="m-book" required></select></label>
+        <label>引用<textarea id="m-text" rows="4" required maxlength="1900"></textarea></label>
+        <div class="row">
+          <label class="narrow">ページ<input id="m-page" inputmode="numeric" pattern="[0-9０-９]*" maxlength="5"></label>
+        </div>
+        <label>メモ<textarea id="m-memo" rows="2" maxlength="1000"></textarea></label>
+        <button type="submit" class="btn">保存</button>
+      </form>
+
+      <section class="card">
+        <h2>最近の取り込み</h2>
+        <div id="recent"></div>
+      </section>
+
+      <details class="card setup">
+        <summary>ショートカットの作り方</summary>
+        <div id="setup"></div>
+      </details>
+    </section>
+
+    <!-- 紙の本の取り込み -->
+    <section id="v-scan" class="view" hidden>
+      <div class="card">
+        <p class="note">文を押して選びます。続いた文はつながって1つの線になります。</p>
+        <div id="scan-text" class="scan-text"></div>
+        <details class="fix">
+          <summary>文字を直す</summary>
+          <textarea id="scan-raw" rows="8"></textarea>
+          <button type="button" id="scan-resplit" class="btn ghost small">直した文字で並べ直す</button>
+        </details>
+      </div>
+      <div id="scan-picked" class="cards"></div>
+      <form id="scan-form" class="card form">
+        <label>本<select id="s-book" required></select></label>
+        <label class="narrow">ページ<input id="s-page" inputmode="numeric" pattern="[0-9０-９]*" maxlength="5"></label>
+        <button type="submit" id="s-save" class="btn" disabled>保存</button>
+      </form>
+    </section>
+  </main>
+
+  <nav class="tabs" id="tabs" aria-label="画面">
+    <button type="button" data-view="shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5 1-3.6 14-3.4-1z"/></svg>本棚</button>
+    <button type="button" data-view="lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>ハイライト</button>
+    <button type="button" data-view="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>追加</button>
+  </nav>
+
+  <dialog id="new-book" class="sheet">
+    <form id="nb-form" method="dialog" class="form">
+      <h2>本を足す</h2>
+      <label>書籍名<input id="nb-title" required maxlength="200"></label>
+      <label>著者名<input id="nb-author" maxlength="60" list="authors"></label>
+      <datalist id="authors"></datalist>
+      <div class="row end">
+        <button type="button" id="nb-cancel" class="btn ghost">やめる</button>
+        <button type="submit" class="btn">足す</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

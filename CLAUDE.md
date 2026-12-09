@@ -9,7 +9,8 @@
 | --- | --- | --- |
 | `habit-check/` | 習慣チェック | Worker＋Notion API（アーティファクト版も） |
 | `ikuji-hub/` | 育児ハブ | Worker＋Notion API（アーティファクト版も） |
-| `shiori/` | しおり | Worker＋Notion API |
+| `fuminokura/` | 文の蔵 | Worker＋Notion API（PWA・iPhone のショートカット2本）。しおりの後継 |
+| `shiori/` | しおり（引退） | Worker＋Notion API |
 | `task-hub/` | 今どこ | Worker＋Notion API（アーティファクト版も）。画面は `app/` を `scripts/build.mjs` でまとめる |
 | `trip-shiori/` | 旅のしおり | Worker＋Notion API（PWA・圏外対応） |
 | `tools/notion.mjs` | Notion の道具 | 連携ツールの無いセッション用（`task-hub/src/worker.js` を使う） |
@@ -27,7 +28,7 @@
 - **情シス対策**：社内PCに何も入れない・保存しない。外部の読み込みは最小限。
 - **仕事（Notion の WORK）は入れない**：ここのアプリは ME（私用）のもの。WORK の中身（顧客名・件名・担当者名・注番・金額など）は、コード・テスト・README・仕様書・コミット文に書かない。アプリの連携（NOTION_TOKEN）は WORK につながない。ME と WORK は運用を分ける（WORK の決まりは Notion の WORK にある「⚙️ WORKの決まり」）。
 
-新しいアプリは、いちばん近い既存アプリ（Worker 版なら `shiori/`）を手本にフォルダごと写して始める。
+新しいアプリは、いちばん近い既存アプリ（Worker 版なら `fuminokura/`）を手本にフォルダごと写して始める。
 
 ## 進め方（容量を節約するための約束）
 
