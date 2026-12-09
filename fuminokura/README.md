@@ -61,6 +61,8 @@ iPhone（ホーム画面のアプリ） ──合言葉──▶ Cloudflare Work
    - `npx wrangler secret put APP_KEY`：合言葉（16文字以上）
 3. `https://fuminokura.<サブドメイン>.workers.dev` が開けば完了
 
+> いま動いているもの：`https://fuminokura.roranosuke2525.workers.dev`（2026-12-09 に Claude のセッションから `npx wrangler deploy` で公開。Git の自動デプロイはつないでいないので、更新は同じく `npx wrangler deploy` で出す）。NOTION_TOKEN は習慣チェックと同じインテグレーション（「習慣チェック」）のものなので、読書メモ_DB・DB_読書ハイライト に「習慣チェック」を接続する
+
 ### 3. iPhone
 
 | やること | 手順 |
