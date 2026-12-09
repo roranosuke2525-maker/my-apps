@@ -56,6 +56,8 @@ flowchart LR
    - `npx wrangler secret put APP_KEY`：合言葉（16文字以上）
    - `npx wrangler secret put GEMINI_API_KEY`：手順2のキー
 3. `https://koe-nikki.<サブドメイン>.workers.dev` が開けば完了
+
+> いま動いているもの：`https://koe-nikki.roranosuke2525.workers.dev`（2026-12-09 に Claude のセッションから `npx wrangler deploy` で公開。Git の自動デプロイはつないでいないので、更新も `npx wrangler deploy` で出す）。秘密の値3つは自分で入れる
 4. モデルの名前が変わったら `wrangler.toml` の `LIVE_MODEL`（声）・`SUMMARY_MODEL`（まとめ）・`LIVE_VOICE`（声の種類）だけ直す
 
 ### 4. iPhone
