@@ -374,6 +374,54 @@ async function copyText(text, msg) {
   }
 }
 
+// ---------- Kindle：コピーを貼る（予備の入口） ----------
+function parseKindlePaste() {
+  const groups = P.parseKindle($("#kp-text").value);
+  const box = $("#kp-result");
+  if (!groups.length) { box.replaceChildren(el("p", { class: "note" }, "ハイライトが見つかりませんでした。見出しの行（○○のハイライト | 位置: …）ごとコピーしてください")); return; }
+  state.kp = { groups, group: 0 };
+  const m = groups[0].title && P.matchBook(state.books, groups[0].title);
+  state.kp.bookId = m?.id || "";
+  renderKindlePaste();
+}
+
+function renderKindlePaste() {
+  const K = state.kp;
+  const g = K.groups[K.group];
+  const sel = el("select", { "aria-label": "取り込む本" });
+  fillBookSelect(sel);
+  sel.value = K.bookId || "";
+  watchBookSelect(sel);
+  sel.addEventListener("change", () => { K.bookId = sel.value && sel.value !== NEW_BOOK ? sel.value : ""; });
+  sel.addEventListener("input", () => { K.bookId = sel.value && sel.value !== NEW_BOOK ? sel.value : ""; });
+  g.items.forEach((it) => { if (it.on == null) it.on = true; });
+  const count = () => g.items.filter((i) => i.on).length;
+  const saveBtn = el("button", { type: "button", class: "btn", onclick: async () => {
+    if (!K.bookId) { toast("本を選んでください"); return; }
+    saveBtn.disabled = true;
+    try {
+      const items = g.items.filter((i) => i.on).map((i) => ({ text: i.text, page: i.page ?? "", loc: i.loc, memo: i.memo, source: "📱 Kindle" }));
+      const res = await saveItems(K.bookId, items);
+      toast(savedMsg(res));
+      state.kp = null;
+      $("#kp-text").value = "";
+      $("#kp-result").replaceChildren();
+      renderRecent();
+    } catch (err) { toast(err.message); saveBtn.disabled = false; }
+  } }, `${count()}件を入れる`);
+  $("#kp-result").replaceChildren(
+    K.groups.length > 1 ? el("label", {}, "どの本か", el("select", { onchange: (e) => { K.group = Number(e.target.value); const m = P.matchBook(state.books, K.groups[K.group].title); K.bookId = m?.id || ""; renderKindlePaste(); } },
+      K.groups.map((x, i) => el("option", { value: i, selected: i === K.group }, `${x.title || "（書名なし）"}（${x.items.length}件）`)))) : null,
+    el("label", {}, "入れる本", sel),
+    el("div", { class: "cards" }, g.items.map((it) => {
+      const cb = el("input", { type: "checkbox", checked: it.on, "aria-label": "入れる" });
+      cb.addEventListener("change", () => { it.on = cb.checked; saveBtn.textContent = `${count()}件を入れる`; saveBtn.disabled = !count(); });
+      return el("label", { class: "quote check" }, cb, el("blockquote", {}, it.text), el("div", { class: "quote-meta" }, it.page != null ? `p.${it.page}` : "", it.loc ? `位置 ${it.loc}` : ""));
+    })),
+    el("p", { class: "note" }, "登録済みの文は、保存のときに自動で外します。"),
+    saveBtn);
+}
+
 // ---------- 紙の本の取り込み ----------
 function openScan(raw) {
   const { paragraphs, page } = P.pageFromText(raw);
@@ -482,6 +530,7 @@ function setup() {
     openScan(raw);
     if (!raw) { $(".fix").open = true; toast("「文字を直す」に貼って、並べ直してください"); }
   });
+  $("#kp-parse").addEventListener("click", parseKindlePaste);
   $("#scan-resplit").addEventListener("click", () => { openScan($("#scan-raw").value); });
   $("#manual").addEventListener("submit", saveManual);
   $("#scan-form").addEventListener("submit", saveScan);

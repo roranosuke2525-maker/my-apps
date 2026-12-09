@@ -123,6 +123,107 @@
     return groups;
   }
 
+  // ---------- 貼り付け（予備の入口） ----------
+  // 「メモとハイライト」（read.amazon.co.jp/notebook）のコピーや My Clippings.txt を読む
+  // 「書名 (著者)」を分ける（My Clippings.txt の1行目）
+  function splitTitle(line) {
+    const s = String(line || "").replace(/^\uFEFF/, "").trim();
+    const m = s.match(/^(.*?)\s*[(（]([^()（）]+)[)）]\s*$/);
+    return m ? { title: m[1].trim(), author: m[2].trim() } : { title: s, author: "" };
+  }
+
+  const locOf = (s) => ((s.match(/(?:位置\s*(?:No\.?)?|Location)\s*[:：]?\s*([\d,]+(?:\s*[-–]\s*[\d,]+)?)/i) || [])[1] || "").replace(/\s/g, "");
+  const pageOf = (s) => {
+    const m = s.match(/(?:ページ|page)\s*[:：]?\s*(\d+)/i) || s.match(/(\d+)\s*ページ/);
+    return m ? Number(m[1]) : null;
+  };
+
+  // My Clippings.txt：「==========」で区切られ、1行目が書名、2行目が種類と位置
+  function parseClippings(t) {
+    const books = new Map();
+    for (const block of t.split(/^={6,}\s*$/m)) {
+      const lines = block.split("\n").map((s) => s.trim()).filter(Boolean);
+      if (lines.length < 2) continue;
+      const meta = lines[1];
+      const body = lines.slice(2).join("\n").trim();
+      if (!body || /ブックマーク|bookmark/i.test(meta)) continue;
+      const { title, author } = splitTitle(lines[0]);
+      if (!books.has(title)) books.set(title, { title, author, items: [] });
+      const items = books.get(title).items;
+      const isNote = /メモ|note/i.test(meta) && !/ハイライト|highlight/i.test(meta);
+      if (isNote) {
+        const prev = items[items.length - 1];
+        if (prev) prev.memo = prev.memo ? `${prev.memo}\n${body}` : body;
+        continue;
+      }
+      items.push({ text: body.replace(/\s*\n\s*/g, " "), page: pageOf(meta), loc: locOf(meta), memo: "" });
+    }
+    return [...books.values()].filter((b) => b.items.length);
+  }
+
+  // メモとハイライト（Web・アプリ）：「黄色のハイライト | 位置: 123」の行のあとに本文、「メモ: …」が続く
+  const HEAD = /^(?:.{0,12}ハイライト.{0,12}|.{0,16}highlight.{0,8})\s*(?:[|｜\-–·•]|$)/i;
+  const NOTE_HEAD = /^(?:メモ|note)\s*(?:[|｜\-–·•]|$)/i;
+  const NOTE_LINE = /^(?:メモ|note)\s*[:：]\s*(.*)$/i;
+  const NOISE = /^(?:オプション|options?|エクスポート|export|検索|search|メモとハイライト|your notes and highlights|ハイライトを\d+件|\d+\s*件のハイライト|\d+\s*highlights?|最終アクセス日|last accessed)/i;
+
+  function parseNotebook(t) {
+    const lines = t.split("\n").map((s) => s.trim());
+    const items = [];
+    let cur = null;
+    let mode = null; // "hl" | "note"
+    let title = "";
+    const close = () => { if (cur && cur.text.trim()) items.push(cur); cur = null; };
+    for (const line of lines) {
+      if (!line) continue;
+      if (HEAD.test(line) && /位置|ページ|location|page|\|/i.test(line)) {
+        close();
+        cur = { text: "", page: pageOf(line), loc: locOf(line), memo: "" };
+        mode = "hl";
+        continue;
+      }
+      if (NOTE_HEAD.test(line) && /位置|ページ|location|page|\|/i.test(line)) { mode = "note"; continue; }
+      const note = line.match(NOTE_LINE);
+      if (note) {
+        const target = cur || items[items.length - 1];
+        if (target && note[1]) target.memo = target.memo ? `${target.memo}\n${note[1]}` : note[1];
+        if (cur || items.length) mode = "note";
+        continue;
+      }
+      if (!cur && mode === null) {
+        if (!title && !NOISE.test(line)) title = line;
+        continue;
+      }
+      if (mode === "note") {
+        const target = cur || items[items.length - 1];
+        if (target) target.memo = target.memo ? `${target.memo}\n${line}` : line;
+        continue;
+      }
+      if (cur) cur.text = cur.text ? `${cur.text} ${line}` : line;
+    }
+    close();
+    return items.length ? [{ title, author: "", items }] : [];
+  }
+
+  // 見出しが無い貼り付けは、空行で区切った塊を1つずつハイライトにする
+  function parseBlocks(t) {
+    const items = t.split(/\n\s*\n/).map((b) => b.replace(/\s*\n\s*/g, " ").trim()).filter((b) => b.length >= 4)
+      .map((b) => ({ text: b, page: null, loc: "", memo: "" }));
+    return items.length ? [{ title: "", author: "", items }] : [];
+  }
+
+  function parseKindle(raw) {
+    const t = String(raw || "").replace(/\r\n?/g, "\n").replace(/ /g, " ");
+    if (!t.trim()) return [];
+    if (/^={6,}\s*$/m.test(t)) {
+      const c = parseClippings(t);
+      if (c.length) return c;
+    }
+    const n = parseNotebook(t);
+    return n.length ? n : parseBlocks(t);
+  }
+
+
   // ---------- ショートカット「Kindleを取り込む」の中身 ----------
   // ショートカットの「Webページ上でJavaScriptを実行」に貼るコード。Safari で開いた read.amazon.co.jp/notebook の中で動き、
   // 本ごとにハイライトを読んで Worker（/api/kindle-sync）へ送る。Amazon のログインは Safari の中だけで、文の蔵には渡らない。
@@ -139,7 +240,14 @@ const lines=[];let added=0,dup=0,made=0,left=0;
 try{
 const lib=await get(o+"/notebook");
 const books=[...lib.querySelectorAll(".kp-notebook-library-each-book")].map(b=>({asin:b.id,title:T(q(b,"h2")),author:T(q(b,"p")),cover:(q(b,"img")||{}).src||""})).filter(b=>b.asin&&b.title);
-if(!books.length)throw new Error("本が見つかりません。Safari で Amazon にログインしていますか？");
+if(!books.length){
+const own=[];for(const r of document.querySelectorAll(".a-row.a-spacing-base")){const t=T(q(r,"#highlight")),m=T(q(r,"#note")),h=T(q(r,"#annotationHighlightHeader"))||T(q(r,"#annotationNoteHeader")),l=(q(r,"#kp-annotation-location")||{}).value||"";if(t)own.push({text:t,note:m,header:h,loc:l})}
+const bt=T(q(document,"h3.kp-notebook-metadata"))||T(q(document,"h3")),ba=T(q(document,"p.kp-notebook-metadata"))||"";
+if(!own.length||!bt)throw new Error("本が見つかりません。Safari で Amazon にログインしていますか？（1冊ぶんの線が開いているときは、その本だけ送れます）");
+let cur=own,res=await post({v:1,token:K,book:{title:bt,author:ba},items:cur}),a=res.added;
+while(res.pending&&res.pending.length){cur=res.pending.map(j=>cur[j]);res=await post({v:1,token:K,bookId:res.bookId,book:{title:bt,author:ba},items:cur});a+=res.added}
+done((a?"✓ 開いている1冊に "+a+"件を入れました":"新しい線はありませんでした")+(res.dup?"（登録済み "+res.dup+"件は外しました）":"")+"\\n『"+(res.title||bt)+"』");return;
+}
 for(let i=0;i<books.length;i++){
 if(Date.now()-t0>LIMIT){left=books.length-i;break;}
 const b=books[i],items=[];let u=o+"/notebook?asin="+encodeURIComponent(b.asin)+"&contentLimitState=&";
@@ -160,5 +268,5 @@ done(msg);
     return `(async()=>{${body}\n})();`;
   }
 
-  root.FumiParse = { norm, toHalf, splitAmazonTitle, matchAuthor, matchBook, kindleMeta, sameHighlight, dedupe, byPlace, pageFromText, sentences, joinSelected, kindleShortcutCode };
+  root.FumiParse = { parseKindle, norm, toHalf, splitAmazonTitle, matchAuthor, matchBook, kindleMeta, sameHighlight, dedupe, byPlace, pageFromText, sentences, joinSelected, kindleShortcutCode };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -71,7 +71,15 @@
           <span class="big-ico" aria-hidden="true">📷</span><b>紙の本</b><small>ショートカット「紙の本を撮る」</small>
         </a>
       </div>
-      <button type="button" id="paste-scan" class="btn ghost">コピーした文字から取り込む</button>
+      <button type="button" id="paste-scan" class="btn ghost">コピーした文字から取り込む（紙の本）</button>
+
+      <section class="card form" id="kindle-paste">
+        <h2>Kindle：メモとハイライトのコピーを貼る</h2>
+        <p class="note">ショートカットが使えないときの予備。read.amazon.co.jp/notebook を開いて本のハイライトを全部選んでコピー（または My Clippings.txt）→ ここに貼ります。</p>
+        <textarea id="kp-text" rows="5" placeholder="ここに貼る" aria-label="メモとハイライトのコピー"></textarea>
+        <button type="button" id="kp-parse" class="btn ghost">読み取る</button>
+        <div id="kp-result"></div>
+      </section>
 
       <form id="manual" class="card form">
         <h2>手で入れる</h2>
