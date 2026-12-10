@@ -227,44 +227,55 @@
   // ---------- ショートカット「Kindleを取り込む」の中身 ----------
   // ショートカットの「Webページ上でJavaScriptを実行」に貼るコード。Safari で開いた read.amazon.co.jp/notebook の中で動き、
   // 本ごとにハイライトを読んで Worker（/api/kindle-sync）へ送る。Amazon のログインは Safari の中だけで、文の蔵には渡らない。
+  // ショートカットは結果を短い時間で返さないと打ち切られる（completion の時間切れ）ので、最初に「始めました」と返し、
+  // 進み具合と結果は Amazon のページの下に出す（このタブは開いたままにする）。
   // budgetSec を過ぎたら、次の本に進まずに止める（もう一度押すと、入った分は外して続きから入る）
-  function kindleShortcutCode(syncUrl, token, budgetSec = 50) {
+  function kindleShortcutCode(syncUrl, token, budgetSec = 600) {
     const body = `
-const S=${JSON.stringify(syncUrl)},K=${JSON.stringify(token)},LIMIT=${Number(budgetSec) * 1000};
-const t0=Date.now(),o=location.origin,q=(d,s)=>d.querySelector(s),T=(e)=>(e?e.textContent:"").replace(/\\s+/g," ").trim();
-const done=(m)=>{try{completion(m)}catch(_){alert(m)}};
-if(!/^read\\.amazon\\./.test(location.hostname)){done("Kindle の「メモとハイライト」（read.amazon.co.jp/notebook）を Safari で開いてから、共有 →「Kindleを取り込む」を押してください");return;}
+const S=${JSON.stringify(syncUrl)},K=${JSON.stringify(token)},LIMIT=${Number(budgetSec) * 1000},H=S.replace(/\\/api\\/.*$/,"/");
+const t0=Date.now(),o=location.origin,q=(d,s)=>d.querySelector(s),T=(e)=>(e?e.textContent:"").replace(/\\s+/g," ").trim(),E=(s)=>String(s).replace(/[&<>]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let told=false,box=null;
+const tell=(m)=>{if(told)return;told=true;try{completion(m)}catch(_){}};
+const show=(m,fin)=>{try{if(!box){box=document.createElement("div");box.style.cssText="position:fixed;left:12px;right:12px;bottom:24px;z-index:2147483647;background:#2f5d4a;color:#fff;padding:14px 16px;border-radius:14px;font:15px/1.6 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);max-height:60vh;overflow:auto";document.body.appendChild(box)}
+box.innerHTML="<b>文の蔵</b>　"+E(m).replace(/\\n/g,"<br>")+(fin?"<p style='margin:10px 0 0'><a href='"+H+"' style='color:#fff;font-weight:700'>文の蔵を開く →</a>　<a href='#' id='fumi-x' style='color:#d7ebe0'>閉じる</a></p>":"");
+if(fin){const x=document.getElementById("fumi-x");if(x)x.onclick=(e)=>{e.preventDefault();box.remove()}}}catch(_){}};
+if(!/^read\\.amazon\\./.test(location.hostname)){const m="Kindle の「メモとハイライト」（read.amazon.co.jp/notebook）を Safari で開いてから、共有 →「Kindleを取り込む」を押してください";show(m,true);tell(m);return;}
 const get=async(u)=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw new Error("Amazon HTTP "+r.status);return new DOMParser().parseFromString(await r.text(),"text/html")};
 const post=async(b)=>{const r=await fetch(S,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"文の蔵 HTTP "+r.status);return d};
+const rows=(d)=>{const out=[];for(const r of d.querySelectorAll(".a-row.a-spacing-base")){const t=T(q(r,"#highlight")),m=T(q(r,"#note")),h=T(q(r,"#annotationHighlightHeader"))||T(q(r,"#annotationNoteHeader")),l=(q(r,"#kp-annotation-location")||{}).value||"";if(t)out.push({text:t,note:m,header:h,loc:l})}return out};
+const send=async(book,items)=>{let cur=items,res=await post({v:1,token:K,book,items:cur}),a=res.added;const cr=!!res.created,dp=res.dup||0;
+while(res.pending&&res.pending.length){cur=res.pending.map(j=>cur[j]);res=await post({v:1,token:K,bookId:res.bookId,book,items:cur});a+=res.added}
+return{a,cr,dp,title:res.title||book.title}};
+tell("取り込みを始めました。Safari の画面の下に進み具合が出ます。このタブは開いたままにしてください");
+show("本の一覧を読んでいます…");
 const lines=[];let added=0,dup=0,made=0,left=0;
 try{
 const lib=await get(o+"/notebook");
 const books=[...lib.querySelectorAll(".kp-notebook-library-each-book")].map(b=>({asin:b.id,title:T(q(b,"h2")),author:T(q(b,"p")),cover:(q(b,"img")||{}).src||""})).filter(b=>b.asin&&b.title);
 if(!books.length){
-const own=[];for(const r of document.querySelectorAll(".a-row.a-spacing-base")){const t=T(q(r,"#highlight")),m=T(q(r,"#note")),h=T(q(r,"#annotationHighlightHeader"))||T(q(r,"#annotationNoteHeader")),l=(q(r,"#kp-annotation-location")||{}).value||"";if(t)own.push({text:t,note:m,header:h,loc:l})}
-const bt=T(q(document,"h3.kp-notebook-metadata"))||T(q(document,"h3")),ba=T(q(document,"p.kp-notebook-metadata"))||"";
+const own=rows(document),bt=T(q(document,"h3.kp-notebook-metadata"))||T(q(document,"h3")),ba=T(q(document,"p.kp-notebook-metadata"))||"";
 if(!own.length||!bt)throw new Error("本が見つかりません。Safari で Amazon にログインしていますか？（1冊ぶんの線が開いているときは、その本だけ送れます）");
-let cur=own,res=await post({v:1,token:K,book:{title:bt,author:ba},items:cur}),a=res.added;
-while(res.pending&&res.pending.length){cur=res.pending.map(j=>cur[j]);res=await post({v:1,token:K,bookId:res.bookId,book:{title:bt,author:ba},items:cur});a+=res.added}
-done((a?"✓ 開いている1冊に "+a+"件を入れました":"新しい線はありませんでした")+(res.dup?"（登録済み "+res.dup+"件は外しました）":"")+"\\n『"+(res.title||bt)+"』");return;
+show("開いている1冊を入れています…");
+const r=await send({title:bt,author:ba},own);
+show((r.a?"✓ 開いている1冊に "+r.a+"件を入れました":"新しい線はありませんでした")+(r.dp?"（登録済み "+r.dp+"件は外しました）":"")+"\\n『"+r.title+"』",true);return;
 }
 for(let i=0;i<books.length;i++){
 if(Date.now()-t0>LIMIT){left=books.length-i;break;}
-const b=books[i],items=[];let u=o+"/notebook?asin="+encodeURIComponent(b.asin)+"&contentLimitState=&";
-for(let k=0;k<80&&u;k++){const d=await get(u);
-for(const r of d.querySelectorAll(".a-row.a-spacing-base")){const t=T(q(r,"#highlight")),m=T(q(r,"#note")),h=T(q(r,"#annotationHighlightHeader"))||T(q(r,"#annotationNoteHeader")),l=(q(r,"#kp-annotation-location")||{}).value||"";if(t)items.push({text:t,note:m,header:h,loc:l})}
+const b=books[i],n=(i+1)+"/"+books.length+" 『"+b.title+"』",items=[];show(n+" を読んでいます…\\n（入れた "+added+"件）");
+let u=o+"/notebook?asin="+encodeURIComponent(b.asin)+"&contentLimitState=&";
+for(let k=0;k<80&&u;k++){const d=await get(u);items.push(...rows(d));
 const nx=(q(d,".kp-notebook-annotations-next-page-start")||{}).value,cl=(q(d,".kp-notebook-content-limit-state")||{}).value||"";
 u=nx?o+"/notebook?asin="+encodeURIComponent(b.asin)+"&token="+encodeURIComponent(nx)+"&contentLimitState="+encodeURIComponent(cl):""}
 if(!items.length)continue;
-let cur=items,res=await post({v:1,token:K,book:b,items:cur}),a=res.added;const cr=!!res.created,dp=res.dup||0;
-while(res.pending&&res.pending.length){cur=res.pending.map(j=>cur[j]);res=await post({v:1,token:K,bookId:res.bookId,book:b,items:cur});a+=res.added}
-added+=a;dup+=dp;if(cr)made++;if(a||cr)lines.push("『"+(res.title||b.title)+"』"+a+"件"+(cr?"（本棚に足しました）":""))}
+show(n+" "+items.length+"件を入れています…");
+const r=await send(b,items);
+added+=r.a;dup+=r.dp;if(r.cr)made++;if(r.a||r.cr)lines.push("『"+r.title+"』"+r.a+"件"+(r.cr?"（本棚に足しました）":""))}
 let msg=added?"✓ "+added+"件を入れました":"新しい線はありませんでした";
 if(dup)msg+="（登録済み "+dup+"件は外しました）";
 if(lines.length)msg+="\\n"+lines.join("\\n");
 if(left)msg+="\\n時間切れで残り"+left+"冊。もう一度押すと続きから入ります";
-done(msg);
-}catch(e){done("うまくいきませんでした："+e.message+"\\nもう一度押すと、入った分は外して続きから入ります")}`;
+show(msg,true);
+}catch(e){show("うまくいきませんでした："+e.message+"\\nもう一度押すと、入った分は外して続きから入ります",true)}`;
     return `(async()=>{${body}\n})();`;
   }
 

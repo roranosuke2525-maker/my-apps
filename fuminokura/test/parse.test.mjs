@@ -65,13 +65,63 @@ test("ショートカット用のコードは JavaScript として読める", ()
   assert.match(code, /v:1,token:K/);
 });
 
-test("ショートカット用のコード：Amazon 以外のページでは案内を返す", async () => {
-  const code = P.kindleShortcutCode("https://app.test/api/kindle-sync", "abc");
-  const got = await new Promise((resolve) => {
-    const fn = new Function("completion", "location", code);
-    fn(resolve, { hostname: "example.test", origin: "https://example.test" });
+// ショートカットのコードを、偽の Safari ページ（document・fetch）の中で動かす。completion の呼ばれ方と、ページの下に出た文を返す
+function runShortcut({ host = "read.amazon.co.jp", doc, fetchFn, budget }) {
+  const code = P.kindleShortcutCode("https://app.test/api/kindle-sync", "abc", budget);
+  const box = { style: {}, innerHTML: "", remove() {} };
+  const document = { ...doc, createElement: () => box, body: { appendChild() {} }, getElementById: () => ({}) };
+  const parser = function () { this.parseFromString = (t) => (typeof t === "string" ? JSON.parse(t) : t); };
+  const completed = [];
+  return new Promise((resolve) => {
+    const fn = new Function("completion", "location", "document", "fetch", "DOMParser", code);
+    const t = setInterval(() => { if (/うまくいきませんでした|✓|新しい線はありませんでした|読んでください|開いてから/.test(box.innerHTML) && box.innerHTML.includes("文の蔵を開く")) { clearInterval(t); resolve({ completed, text: box.innerHTML }); } }, 5);
+    fn((m) => completed.push(m), { hostname: host, origin: `https://${host}` }, document, fetchFn, parser);
   });
-  assert.match(got, /read\.amazon\.co\.jp\/notebook/);
+}
+const fakeEl = (map) => ({ querySelector: (s) => map[s] || null });
+const fakeRow = (text, loc) => fakeEl({ "#highlight": { textContent: text }, "#annotationHighlightHeader": { textContent: `黄色のハイライト | 位置: ${loc}` }, "#kp-annotation-location": { value: loc } });
+const page = (rowsList, extra = {}) => ({ querySelectorAll: (s) => (s === ".a-row.a-spacing-base" ? rowsList : extra.books || []), querySelector: (s) => extra[s] || null });
+
+test("ショートカット用のコード：Amazon 以外のページでは案内を、すぐに返す", async () => {
+  const r = await runShortcut({ host: "example.test", doc: page([]), fetchFn: async () => ({}) });
+  assert.equal(r.completed.length, 1);
+  assert.match(r.completed[0], /read\.amazon\.co\.jp\/notebook/);
+});
+
+test("ショートカット用のコード：すぐに「始めました」と返し、全部の本を読んで送る（結果はページの下に出す）", async () => {
+  const bookEl = (asin, title) => ({ id: asin, querySelector: (s) => (s === "h2" ? { textContent: title } : s === "p" ? { textContent: "作家" } : null) });
+  const lib = page([], { books: [bookEl("A1", "本一"), bookEl("A2", "本二")] });
+  const pages = { "/notebook": lib, "/notebook?asin=A1&contentLimitState=&": page([fakeRow("一の線", "10")]), "/notebook?asin=A2&contentLimitState=&": page([fakeRow("二の線", "20"), fakeRow("二の線その2", "30")]) };
+  const sent = [];
+  const fetchFn = async (u, init) => {
+    if (init?.method === "POST") { const b = JSON.parse(init.body); sent.push(b); return { ok: true, json: async () => ({ added: b.items.length, dup: 0, pending: [], title: b.book.title, created: b.book.title === "本二" }) }; }
+    return { ok: true, text: async () => pages[new URL(u).pathname + new URL(u).search] };
+  };
+  const r = await runShortcut({ doc: page([]), fetchFn });
+  assert.equal(r.completed.length, 1);
+  assert.match(r.completed[0], /始めました/);
+  assert.deepEqual(sent.map((b) => [b.book.title, b.items.length]), [["本一", 1], ["本二", 2]]);
+  assert.match(r.text, /✓ 3件を入れました/);
+  assert.match(r.text, /本棚に足しました/);
+});
+
+test("ショートカット用のコード：本の一覧が無いときは開いている1冊だけ送る", async () => {
+  const sent = [];
+  const fetchFn = async (u, init) => {
+    if (init?.method === "POST") { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ added: 1, dup: 0, pending: [], title: "見本の本" }) }; }
+    return { ok: true, text: async () => page([]) };
+  };
+  const doc = page([fakeRow("線の文", "9")], { "h3.kp-notebook-metadata": { textContent: "見本の本" } });
+  const r = await runShortcut({ doc, fetchFn });
+  assert.match(r.text, /開いている1冊に 1件/);
+  assert.equal(sent[0].book.title, "見本の本");
+  assert.equal(sent[0].items[0].text, "線の文");
+});
+
+test("ショートカット用のコード：エラーもページの下に出す", async () => {
+  const r = await runShortcut({ doc: page([]), fetchFn: async () => ({ ok: false, status: 403 }) });
+  assert.equal(r.completed.length, 1);
+  assert.match(r.text, /うまくいきませんでした/);
 });
 
 test("Kindle の貼り付け：メモとハイライトのコピーを読む", () => {
@@ -89,20 +139,8 @@ test("Kindle の貼り付け：My Clippings.txt は本ごとに分ける", () =>
   assert.equal(gs[0].items[0].loc, "40-41");
 });
 
-test("ショートカット用のコード：本の一覧が無いときは開いている1冊だけ送る", async () => {
-  const code = P.kindleShortcutCode("https://app.test/api/kindle-sync", "abc");
-  const el = (map) => ({ querySelector: (s) => map[s] || null });
-  const row = el({ "#highlight": { textContent: "線の文" }, "#note": null, "#annotationHighlightHeader": { textContent: "黄色のハイライト | 位置: 9" }, "#kp-annotation-location": { value: "9" } });
-  const lib = { querySelectorAll: () => [], querySelector: () => null };
-  const sent = [];
-  const doc = { ...lib, querySelectorAll: (s) => (s === ".a-row.a-spacing-base" ? [row] : []), querySelector: (s) => (s === "h3.kp-notebook-metadata" ? { textContent: "見本の本" } : null) };
-  const got = await new Promise((resolve) => {
-    const fn = new Function("completion", "location", "document", "fetch", "DOMParser", code);
-    const parser = function () { this.parseFromString = () => lib; };
-    const f = async (u, init) => { if (init?.method === "POST") { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ added: 1, dup: 0, pending: [], title: "見本の本" }) }; } return { ok: true, text: async () => "" }; };
-    fn(resolve, { hostname: "read.amazon.co.jp", origin: "https://read.amazon.co.jp" }, doc, f, parser);
-  });
-  assert.match(got, /開いている1冊に 1件/);
-  assert.equal(sent[0].book.title, "見本の本");
-  assert.equal(sent[0].items[0].text, "線の文");
+test("ショートカット用のコード：エラーもページの下に出す", async () => {
+  const r = await runShortcut({ doc: page([]), fetchFn: async () => ({ ok: false, status: 403 }) });
+  assert.equal(r.completed.length, 1);
+  assert.match(r.text, /うまくいきませんでした/);
 });
