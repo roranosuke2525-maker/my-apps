@@ -1,0 +1,21 @@
+name = "koe-nikki"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+# データソースID（IDだけでは読み書きできない。権限はインテグレーションの接続で決まる）
+JOURNAL_DS_ID = "2eaf269b-813f-4f1f-a980-e57602b1f99d"  # DB_ジャーナル（会話1回＝1行）
+# Gemini のモデル（名前が変わったらここだけ直す）
+LIVE_MODEL = "gemini-4-live"        # 声で話す（Live API）
+SUMMARY_MODEL = "gemini-3.8-flash"  # 会話のまとめ
+LIVE_VOICE = "Kore"                 # Gemini の声
+
+# 秘密の値は wrangler secret put で入れる（このファイルには書かない）
+#   NOTION_TOKEN   : Notion 内部インテグレーションのシークレット（ntn_...）
+#   APP_KEY        : アプリを開くときの合言葉（16文字以上）
+#   GEMINI_API_KEY : Google AI Studio の API キー（画面には渡さない。画面は使い捨ての鍵だけを受け取る）
