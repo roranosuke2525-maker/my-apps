@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>こえ日記</title>
+  <meta name="theme-color" content="#1e2440">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="こえ日記">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 id="title">こえ日記</h1>
+  </header>
+
+  <main>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <!-- 合言葉 -->
+    <section id="v-login" class="view" hidden>
+      <form id="login-form" class="card form">
+        <h2>合言葉を入れてください</h2>
+        <p class="note">Worker に設定した APP_KEY（16文字以上）。この端末のブラウザにだけ覚えておきます。</p>
+        <input id="key" type="password" autocomplete="current-password" required minlength="16" placeholder="合言葉" aria-label="合言葉">
+        <button type="submit" class="btn">開く</button>
+      </form>
+    </section>
+
+    <!-- 話す -->
+    <section id="v-talk" class="view" hidden>
+      <div id="pending" class="card warn" hidden>
+        <p>まだ保存していない会話があります。</p>
+        <div class="row">
+          <button type="button" id="pending-save" class="btn small">保存する</button>
+          <button type="button" id="pending-drop" class="btn small ghost">すてる</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <button type="button" id="mic" class="mic" aria-label="Gemini と話しはじめる">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <p id="talk-state" class="talk-state">タップして話しはじめる</p>
+        <p id="talk-time" class="talk-time" hidden>0:00</p>
+        <div id="talk-tools" class="row center" hidden>
+          <button type="button" id="mute" class="btn small ghost" aria-pressed="false">🔇 ミュート</button>
+          <button type="button" id="end" class="btn small">おわって保存</button>
+        </div>
+      </div>
+
+      <div id="result" class="card result" hidden></div>
+      <div id="transcript" class="transcript" aria-live="polite"></div>
+
+      <details class="card paste">
+        <summary>Gemini アプリの会話を貼りつけて保存</summary>
+        <p class="note">Gemini アプリで会話をコピーして貼りつけると、同じようにまとめて保存します。</p>
+        <textarea id="paste-text" rows="6" placeholder="ここに貼りつけ" aria-label="会話の文字"></textarea>
+        <button type="button" id="paste-save" class="btn">まとめて保存</button>
+      </details>
+      <p class="note center">イヤホンを使うと、Gemini の声をマイクが拾いにくく、話がとぎれません。</p>
+    </section>
+
+    <!-- きろく -->
+    <section id="v-list" class="view" hidden>
+      <div id="list" class="cards"></div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="タブ">
+    <button type="button" data-tab="talk" class="tab" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span>話す</span>
+    </button>
+    <button type="button" data-tab="list" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 1-2zM9 8h7M9 12h7"/></svg>
+      <span>きろく</span>
+    </button>
+  </nav>
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+<script src="journal.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
