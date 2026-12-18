@@ -202,7 +202,7 @@
     const own = (t) => !t.parent?.length;
     S.tasks = out.slice(0, n).flatMap((o) => o.results.map(toTask)).filter(own);
     S.more = Object.fromEntries(OPEN_STATUSES.map((s, i) => [s, out[i].more]));
-    S.doneToday = out[n].results.map(toTask).filter(own);
+    S.doneToday = out[n].results.map(toTask).filter(own); S.doneList = null;
     S.refs = out[n + 1].results.map(toTask); S.refMore = out[n + 1].more;
     const rd = out[n + 2]; S.readList = rd.results.map((r) => known.get(idOf(r.url)) || toTask(r)); S.extraErr.read = rd.err ? errText(rd.err) : "";
     S.projects = out[n + 3].results.map((r) => ({

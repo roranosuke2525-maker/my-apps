@@ -22,6 +22,7 @@
     for (const [id, top] of Object.entries(keep)) { const e = document.getElementById(id); if (e) e.scrollTop = top; }
     S.slide = null;
     renderConciergeFab();
+    renderSide();
     try { history.replaceState(null, "", `#${S.tab}`); } catch { /* なし */ }
   }
   // 画面とページ（開いていれば）を描き直す
@@ -47,7 +48,7 @@
     if (d.gotab) { closeModal(); S.tab = d.gotab; if (d.gotab !== "db") S.dbOpen = null; render(); return; }
     if (d.pulltoday) { const t = known.get(d.pulltoday); if (t) { buzz(); move(t, "today"); } return; }
     if (d.gostage) { S.tab = "today"; S.mev = { today: "today", plan: "later", ai: "ai" }[d.gostage] || "all"; render(); return; }
-    if (d.mev) { const order = ["today", "later", "all", "ai"]; const dir = order.indexOf(d.mev) - order.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
+    if (d.mev) { const dir = el.closest("#side") ? 0 : NAV_KEYS.indexOf(d.mev) - NAV_KEYS.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
     if (d.place != null && el.closest(".placebar")) { S.place = d.place; buzz(); render(); return; }
     if (d.split != null && !el.closest("#modal")) { buzz(); if (d.split) zOpen(d.split); else zPick(); return; }
     if (d.implgo) { const t = known.get(d.implgo); if (!t) return; buzz(); const on = t.go !== "__YES__";

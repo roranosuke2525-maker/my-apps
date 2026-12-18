@@ -3,7 +3,10 @@
   // ⏭ 今日（枠＝やる場所ごと）／📅 これから（日付が先のもの）／🗺 ぜんぶ（ステータスごと）／🤖 AI作業（AIアクションごと）。
   // 今日は ME の「⏭ NEXT・今日」と同じ：実行日が今日まで、または日付なしで今日作ったもの。💡 AI提案 の枠は AI が入れた仮置きで、行き先（場所）を選ぶと採用。
   // カードのボタンも ME と同じ「翌日・AI・保留・完了」。Notion の仕組みは変えない（枠・ステータス・実行日を書くだけ）
-  const MEV = [["today", "⏭", "今日", "today"], ["later", "📅", "これから", "plan"], ["all", "🗺", "ぜんぶ", "next"], ["ai", "🤖", "AI作業", "judge"]];
+  // 🧭 ナビ：Notion の ME の左の列（🧭 ナビ DB の「並び」順）と同じ12の見方（12/18〜）。キー・絵文字・名前・色
+  const NAV = [["today", "⏭", "NEXT・今日", "today"], ["later", "📅", "NEXT・未来", "plan"], ["nextall", "🗂", "NEXT（ぜんぶ）", "next"], ["ai", "🤖", "AI作業", "judge"], ["aitable", "📋", "AI（表）", "judge"], ["waiting", "⏳", "WAITING", "wait"], ["inbox", "📥", "INBOX", "inbox"], ["someday", "🕰", "SOMEDAY", "some"], ["all", "🗺", "ぜんぶ", "next"], ["libnew", "📚", "書庫・新着", "done"], ["libcard", "🗃", "書庫・カード", "done"], ["done", "✅", "完了したタスク", "done"]];
+  const NAV_KEYS = NAV.map(([k]) => k);
+  const navName = (k) => { const n = NAV.find(([x]) => x === k); return n ? `${n[1]} ${n[2]}` : ""; };
   const PLACE_IX = { "💻 社内PC": "next", "📱スマホ": "wait", "🖥 家PC": "some", "🏠 家・外": "done", "": "inbox" };
   // 枠の名前を絵文字と文字に分ける（「📱スマホ」のように間が無いものもある）
   const plIc = (p) => (p.match(/^\p{Extended_Pictographic}\uFE0F?/u) || [""])[0];
@@ -27,17 +30,77 @@
   function renderToday(view) {
     if (S.mode === "error" && !S.tasks.length) { view.insertAdjacentHTML("beforeend", `<div class="card panel"><div class="empty errbox"><b>うまく読みこめなかった…</b><span>${esc(S.error || "")}</span><button type="button" class="btn pri" id="retry">もう一回ためす</button></div></div>`); return; }
     if (S.error && S.tasks.length) view.insertAdjacentHTML("beforeend", `<button type="button" class="stale" id="retry">⚠ 新しくできてないみたい（${S.loadedAt ? jstTime(S.loadedAt) : "前"}のデータを表示中）　↻ もう一回</button>`);
-    if (!S.mev) S.mev = store.get("mev") || "today";
+    if (!S.mev || !NAV_KEYS.includes(S.mev)) S.mev = NAV_KEYS.includes(store.get("mev")) ? store.get("mev") : "today";
     const loading = S.mode === "loading" && !S.tasks.length;
     const late = meToday().filter((t) => t.date && t.date < TODAY()).length;
-    const cnt = { today: meToday().length, later: meLater().length, all: meAll().length, ai: meAi().length };
-    const inbox = S.tasks.filter((t) => t.status === ST.inbox && !isKid(t)).length;
-    view.insertAdjacentHTML("beforeend", `<div class="boxes mev" role="tablist" aria-label="見方">${MEV.map(([k, ic, n, ix]) => `<button type="button" role="tab" class="bx${k === "today" && late ? " late" : ""}" data-mev="${k}" data-ix="${ix}" aria-selected="${S.mev === k}"><b>${loading ? "…" : cnt[k]}</b><span>${ic} ${n}</span></button>`).join("")}</div>
+    const cnt = navCounts();
+    const inbox = cnt.inbox;
+    // スマホは上の帯（横にすべらせる）、広い画面は左のサイドバーで見方を選ぶ
+    view.insertAdjacentHTML("beforeend", `<div class="boxes mev" role="tablist" aria-label="見方（🧭 ナビ）">${NAV.map(([k, ic, n, ix]) => `<button type="button" role="tab" class="bx${k === "today" && late ? " late" : ""}" data-mev="${k}" data-ix="${ix}" aria-selected="${S.mev === k}"><b>${loading ? "…" : cnt[k] ?? "・"}</b><span>${ic} ${n}</span></button>`).join("")}</div>
+      <div class="mevttl"><b>${esc(navName(S.mev))}</b><small>${esc(NAV_SUB[S.mev] || "")}</small></div>
       ${inbox && S.mev === "today" ? `<button type="button" class="inboxbar" data-cact="triage:inbox"><span>📥 まだ決めていない <b>${inbox}</b>件</span><small>仕分けで分ける ›</small></button>` : ""}
       <div class="card panel"><div class="scroll swipey" id="melist"></div></div>`);
+    const strip = $(".boxes.mev", view); const on = $('[aria-selected="true"]', strip); if (on) requestAnimationFrame(() => { try { on.scrollIntoView({ block: "nearest", inline: "center" }); } catch { /* なし */ } });
     const box = $("#melist");
     if (S.slide?.key === "mev") box.classList.add(S.slide.dir > 0 ? "in-l" : "in-r");
-    box.innerHTML = loading ? `<div class="empty">読みこみ中…</div>` : ({ today: meTodayHtml, later: meLaterHtml, all: meAllHtml, ai: meAiHtml }[S.mev] || meTodayHtml)();
+    box.innerHTML = loading ? `<div class="empty">読みこみ中…</div>` : (NAV_HTML[S.mev] || meTodayHtml)();
+  }
+  // それぞれの見方の一言（ME のナビのページと同じ中身）
+  const NAV_SUB = { today: "実行日が今日まで（日付なしは今日作ったもの）。やる場所（枠）ごと", later: "日付が明日より先のもの", nextall: "⏭ NEXT・▶️ DOING をぜんぶ。やる場所（枠）ごと", ai: "🤖 AI に預けたもの。AIアクションごと", aitable: "🤖 AI を表で。新しく動いた順", waiting: "⏳ 返事・届くのを待っているもの", inbox: "📥 入れただけ・まだ決めていないもの", someday: "🕰 いつかやるもの", all: "ステータスごと（開いた見出しは覚えておく）", libnew: "📚 書庫（REFERENCE）の新しい順", libcard: "📚 書庫を分類タグごとのカードで", done: "✅ DONE の新しい順（最近の60件）" };
+  const byStatus = (st) => S.tasks.filter((t) => t.status === st && !isKid(t)).sort((a, b) => (b.edited || "").localeCompare(a.edited || ""));
+  const meNextAll = () => S.tasks.filter((t) => !isKid(t) && (t.status === ST.next || t.status === ST.doing)).sort(meRank);
+  function navCounts() {
+    return { today: meToday().length, later: meLater().length, nextall: meNextAll().length, ai: meAi().length, aitable: meAi().length, waiting: byStatus(ST.wait).length, inbox: byStatus(ST.inbox).length, someday: byStatus(ST.some).length, all: meAll().length, libnew: S.refs.length, libcard: S.refs.length, done: S.doneList ? S.doneList.length : S.doneToday.length };
+  }
+  const NAV_HTML = { today: () => meTodayHtml(), later: () => meLaterHtml(), nextall: () => meNextAllHtml(), ai: () => meAiHtml(), aitable: () => meAiTableHtml(), waiting: () => meStatusHtml(ST.wait), inbox: () => meStatusHtml(ST.inbox), someday: () => meStatusHtml(ST.some), all: () => meAllHtml(), libnew: () => meLibNewHtml(), libcard: () => meLibCardHtml(), done: () => meDoneHtml() };
+
+  // 🗂 NEXT（ぜんぶ）：日付に関係なく、やる場所（枠）ごと
+  function meNextAllHtml() {
+    const list = meNextAll(); if (!list.length) return `<div class="empty">⏭ NEXT はないよ</div>`;
+    return [...WAKU, ""].map((p) => { const ts = list.filter((t) => (WAKU.includes(t.waku) ? t.waku : "") === p); if (!ts.length) return ""; return `<div class="plsec" data-ix="${PLACE_IX[p] || "today"}">${secHead(p || "📍 場所なし", ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>`; }).join("") + `<div class="ghint mute">→ 右にスワイプで完了　← 左で翌日　長押しで日付・状態</div>`;
+  }
+  // 📋 AI（表）：名前・AIアクション・NEXT・更新を表で
+  function meAiTableHtml() {
+    const list = meAi().sort((x, y) => (y.edited || "").localeCompare(x.edited || "")); if (!list.length) return `<div class="empty">AIに預けているものはないよ</div>`;
+    return `<div class="mtable"><table><thead><tr><th>名前</th><th>AI</th><th>NEXT</th><th>更新</th></tr></thead><tbody>${list.map((t) => `<tr data-open="${t.id}"><td class="nm">${t.go === "__YES__" ? "🚀 " : ""}${esc(t.name)}</td><td class="ac">${esc(t.ai || "－")}${AI_TURN[t.ai] === "me" ? `<i class="me">あなた</i>` : ""}</td><td class="nx">${esc(t.next || "")}</td><td class="up">${t.edited ? esc(updTx(t)) : ""}</td></tr>`).join("")}</tbody></table></div><div class="ghint mute">行を押すと開く</div>`;
+  }
+  // ⏳ WAITING・📥 INBOX・🕰 SOMEDAY：新しく動いた順
+  function meStatusHtml(st) {
+    const list = byStatus(st);
+    const top = st === ST.inbox && list.length ? `<button type="button" class="inboxbar" data-cact="triage:inbox"><span>📥 1件ずつ分ける</span><small>仕分けを始める ›</small></button>` : st === ST.some && list.length ? `<button type="button" class="inboxbar" data-cact="triage:some"><span>🕰 いつかを見直す</span><small>仕分けで1件ずつ ›</small></button>` : "";
+    if (!list.length) return `<div class="empty">${esc(st)} はないよ</div>`;
+    return top + list.map((t, i) => rowHtml(t, i)).join("") + `${S.more?.[st] ? `<div class="ghint mute">古いものは 🔍 で探せるよ</div>` : ""}<div class="ghint mute">→ 右にスワイプで完了　長押しで日付・状態</div>`;
+  }
+  // 📚 書庫・新着：新しい順。押すとその場で読む
+  function meLibNewHtml() {
+    if (!S.refs.length) return `<div class="empty">書庫はまだ空だよ</div>`;
+    const list = [...S.refs].sort((a, b) => (b.edited || "").localeCompare(a.edited || ""));
+    return list.map((t) => `<div class="row" style="--c:var(--s-ref)">${bmHtml(t)}<button type="button" class="main" data-reader="${t.id}"><span class="nm">${esc(t.name)}</span><span class="sub">${esc([t.tag, t.edited ? updTx(t) : ""].filter(Boolean).join("・"))}</span></button><span class="meta mute">›</span></div>`).join("") + `<div class="sfoot"><button type="button" class="btn" data-gotab="read">読むタブ（古いものも探せる） ›</button></div>`;
+  }
+  // 🗃 書庫・カード：分類タグごとのカード
+  function meLibCardHtml() {
+    if (!S.refs.length) return `<div class="empty">書庫はまだ空だよ</div>`;
+    const tags = [...new Set(S.refs.map((t) => t.tag || ""))].sort((a, b) => (TAGS.indexOf(a) + 1 || 99) - (TAGS.indexOf(b) + 1 || 99));
+    return tags.map((g) => { const ts = S.refs.filter((t) => (t.tag || "") === g); return `${secHead(g || "タグなし", ts.length)}<div class="libgrid">${ts.map((t) => `<button type="button" class="libcard${isRead(t) ? " on" : ""}" data-reader="${t.id}"><b>${esc(t.name)}</b>${t.next ? `<small>${esc(short(t.next, 40))}</small>` : ""}<i>${isRead(t) ? "📖 " : ""}${t.edited ? esc(updTx(t)) : ""}</i></button>`).join("")}</div>`; }).join("");
+  }
+  // ✅ 完了したタスク：開いたときに読む（最近の60件）。日ごと
+  function meDoneHtml() {
+    if (!S.doneList) { loadDoneList(); return `<div class="empty">読みこみ中…</div>`; }
+    if (S.doneErr) return `<div class="empty">${esc(S.doneErr)}</div>`;
+    if (!S.doneList.length) return `<div class="empty">完了したタスクはまだないよ</div>`;
+    const day = (t) => (t.edited ? jst(Date.parse(t.edited)) : t.date) || "";
+    const groups = new Map(); for (const t of S.doneList) { const g = day(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); }
+    const d = TODAY();
+    return [...groups].map(([g, ts]) => secHead(g === d ? "今日" : g === addDays(d, -1) ? "きのう" : g ? `${md(g)}（${WD[dow(g)]}）` : "日付なし", ts.length) + ts.map((t, i) => rowHtml(t, i)).join("")).join("") + `<div class="ghint mute">✓ を押すか左にスワイプで NEXT に戻す</div>`;
+  }
+  async function loadDoneList() {
+    if (loadDoneList.busy) return; loadDoneList.busy = true; S.doneErr = "";
+    try {
+      if (S.mode === "demo") S.doneList = [...S.doneToday];
+      else { const r = await rows(DS.task, { filters: [statusFilter(ST.done)], sort: [{ property: "最終更新日時", direction: "descending" }], limit: 60 }); S.doneList = r.results.map((x) => known.get(idOf(x.url)) || toTask(x)).filter((t) => !t.parent?.length); }
+    } catch (err) { S.doneList = []; S.doneErr = `読めなかった：${errText(err)}`; }
+    loadDoneList.busy = false;
+    if (S.tab === "today" && S.mev === "done") render();
   }
 
   // ME のカード：名前・NEXT・AIの理由、下に 遅れ・分類 と「翌日・AI・保留」。○で完了。スワイプ（→完了・←翌日）と長押しもそのまま

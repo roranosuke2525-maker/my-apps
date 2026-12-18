@@ -33,6 +33,7 @@
     if (want === "tasks" && !has(S.tasks)) S.tasks.push(t);
     if (want === "done" && !has(S.doneToday)) S.doneToday.unshift(t);
     if (want === "ref" && !has(S.refs)) S.refs.unshift(t);
+    if (S.doneList) { if (want !== "done") drop(S.doneList); else if (!has(S.doneList)) S.doneList.unshift(t); }
   }
   // プロパティを書き換える（先に画面を変え、失敗したら戻す）。undo を付けると「取り消す」が出る
   async function setProps(t, props, msg, { undo = true, quiet = false } = {}) {
@@ -45,7 +46,7 @@
     catch (err) { applyLocal(t, before); refresh(); setSync("err"); toast(`ごめん、変えられなかった：${errText(err)}`); return false; }
   }
   // タスクを消す（Notion のゴミ箱へ。「取り消す」で戻せる）。画面からは先に消し、失敗したら戻す
-  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
+  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList, S.doneList || []]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
   function putBack(t) { known.set(t.id, t); applyLocal(t, {}); if (isRead?.(t) && !S.readList.includes(t)) S.readList.unshift(t); }
   async function deleteTask(t) {
     if (PG?.task === t) await closePage(); else closeModal();
