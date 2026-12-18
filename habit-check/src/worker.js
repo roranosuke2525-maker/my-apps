@@ -1148,7 +1148,7 @@ async function getBattle(notion, env) {
     const i = ep2.indexOf(current);
     const startOf = (k) => {
       const before = ep2[k - 1];
-      if (before?.defeated) return before.defeated.slice(0, 10);
+      if (before?.defeated && before.defeated.slice(0, 10) <= jstDate(new Date().toISOString())) return before.defeated.slice(0, 10);
       return ep2[k].bossStart?.slice(0, 10) || jstDate(new Date().toISOString());
     };
     const prev = ep2[i - 1];
@@ -1163,6 +1163,10 @@ async function getBattle(notion, env) {
     if (boss.defeatedOn) {
       await notion("PATCH", `/pages/${current.id}`, { properties: { 撃破日: { date: { start: boss.defeatedOn } } } });
       current.defeated = boss.defeatedOn;
+    } else if (current.defeated) {
+      // 未来の撃破日は消す
+      await notion("PATCH", `/pages/${current.id}`, { properties: { 撃破日: { date: null } } });
+      current.defeated = null;
     }
   }
   const next = ep2.find((c) => !c.read && !c.locked) || null;
@@ -1179,7 +1183,9 @@ async function getBattle(notion, env) {
 }
 
 function currentBoss(ep2) {
-  return ep2.find((c) => c.read && c.boss && typeof c.hp === "number" && !c.defeated) || null;
+  // 撃破日が未来になっているボス（前の不具合）は、まだ倒していないものとして計算し直す
+  const today = jstDate(new Date().toISOString());
+  return ep2.find((c) => c.read && c.boss && typeof c.hp === "number" && (!c.defeated || c.defeated.slice(0, 10) > today)) || null;
 }
 
 // 💪 からだチェック：写真を判定して DB_筋肉チェック に残し、いま戦っているボスにつなぐ。返事にぼうけんの最新を付ける
@@ -1222,8 +1228,11 @@ function fight(chapter, { habitDays, tasks, muscle = [] }, start, petType, stats
   const days = {};
   const day = (d) => (days[d] ||= { habit: 0, tasks: [] });
   const share = (date) => (carry && date === carry.date ? carry.ratio : 1);
+  // 未来の日付（完了日を先の日にしたタスクなど）は数えない。数えると撃破日が未来になり、次のボスが始まらない
+  const today = jstDate(new Date().toISOString());
+  const outside = (date) => date < start || date > today;
   for (const [date, d] of Object.entries(habitDays)) {
-    if (date < start) continue;
+    if (outside(date)) continue;
     // 型ごとのダメージも残す（画面で、型ごとに仲間の攻撃として見せる）
     const byType = Object.fromEntries(TYPES.map((t) => [t, d.points[t] * m(t) * mult * share(date)]));
     day(date).habit = TYPES.reduce((a, t) => a + byType[t], 0);
@@ -1231,7 +1240,7 @@ function fight(chapter, { habitDays, tasks, muscle = [] }, start, petType, stats
   }
   const buys = {};
   for (const t of tasks) {
-    if (t.date < start) continue;
+    if (outside(t.date)) continue;
     const damage = weakened(m, t.type, t.exp) * (1 + t.stars * STAR_BONUS) * mult * share(t.date);
     if (t.buy) {
       // 買い物：その日の品目をまとめて1回。ダメージはいちばん大きい1品ぶん（品目が多いほど強くはならない）
@@ -1246,7 +1255,7 @@ function fight(chapter, { habitDays, tasks, muscle = [] }, start, petType, stats
   for (const b of Object.values(buys)) day(b.date).tasks.push(b);
   // 💪 からだチェック（週1回まで・素のダメージに「ちから」の倍率を掛ける）
   for (const x of muscle) {
-    if (x.date < start) continue;
+    if (outside(x.date)) continue;
     day(x.date).muscle = (day(x.date).muscle || 0) + x.damage * m(MUSCLE_TYPE) * mult * share(x.date);
     day(x.date).muscleInfo = x;
   }
@@ -1254,7 +1263,6 @@ function fight(chapter, { habitDays, tasks, muscle = [] }, start, petType, stats
   let defeatedOn = null;
   let leftover = 0;
   const log = [];
-  const today = jstDate(new Date().toISOString());
   let todayDamage = 0;
   for (const date of Object.keys(days).sort()) {
     const d = days[date];

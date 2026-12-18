@@ -770,3 +770,14 @@ test("Notion が混み合い（429）を返したら、少し待ってやり直�
   const res = await req("GET", "/api/day?date=2026-10-21");
   assert.equal(res.status, 200);
 });
+
+test("ぼうけん：未来の日付のタスクは数えない。未来の撃破日になっているボスは計算し直して消す", async () => {
+  pages.push(ep2(E1, 1, { よんだ: { type: "checkbox", checkbox: true }, ボス開始日: { type: "date", date: { start: "2026-10-20" } }, 撃破日: { type: "date", date: { start: "2999-03-31" } } }), ep2(E2, 2, { よんだ: { type: "checkbox", checkbox: true } }));
+  pages.push(task("tf", "BOOK", 999, "2999-03-31"));
+  const data = await (await req("GET", "/api/battle")).json();
+  assert.equal(data.boss.chapterId, E1);
+  assert.equal(data.boss.defeatedOn, null);
+  assert.ok(data.boss.damage < 100);
+  const patch = calls.find((c) => c.method === "PATCH" && c.path === `/pages/${E1}`);
+  assert.deepEqual(patch.body.properties.撃破日, { date: null });
+});
