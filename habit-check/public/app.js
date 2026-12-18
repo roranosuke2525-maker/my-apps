@@ -521,10 +521,13 @@ async function createDay() {
 // Lv・EXP は Notion 側の計算を待ってから取り直す
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => enqueue(async () => {
-    await loadPlayer({ force: true });
-    if (state.view === "habit" && state.tab === "day") await loadDay({ quiet: true });
-  }), REFRESH_DELAY);
+  // 日の画面の読み直しは書き込みの列に並べる（途中のチェックを上書きしない）。Lv・EXP は重いので列の外で読み、次のチェックを待たせない
+  refreshTimer = setTimeout(() => {
+    enqueue(async () => {
+      if (state.view === "habit" && state.tab === "day") await loadDay({ quiet: true });
+    });
+    loadPlayer({ force: true });
+  }, REFRESH_DELAY);
 }
 
 // ================= 習慣：週・カレンダー・グラフ（期間まとめ読み） =================

@@ -123,7 +123,9 @@ beforeEach(() => {
     ...extraPages(),
   ];
   globalThis.fetch = async (url, init = {}) => {
-    const path = url.replace(env.NOTION_API_BASE, "");
+    const full = url.replace(env.NOTION_API_BASE, "");
+    // 列を絞る指定（?filter_properties=…）は、ここでは見ない（全部の列を返す）
+    const path = full.startsWith("/data_sources/") ? full.split("?")[0] : full;
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method: init.method, path, body, headers: init.headers });
     const ok = (d) => new Response(JSON.stringify(d), { status: 200 });
@@ -737,4 +739,34 @@ test("からだチェック：DB_筋肉チェック が未設定なら configure
   const data = await (await req("GET", "/api/body")).json();
   assert.equal(data.configured.notion, false);
   assert.deepEqual(data.records, []);
+});
+
+test("ぼうけん：全期間の記録は1日1回だけ読んで KV に置き、2回目からは最近の分だけ Notion に聞く。列も絞る", async () => {
+  const kv = new Map();
+  testEnv.PUSH = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } };
+  pages.push(ep2(E1, 1, { よんだ: { type: "checkbox", checkbox: true }, ボス開始日: { type: "date", date: { start: "2026-10-20" } } }), ep2(E2, 2));
+  pages.find((p) => p.id === "day20").properties["◇☼ 新聞"].checkbox = true;
+  const first = await (await req("GET", "/api/battle")).json();
+  assert.ok(kv.get("events-history:v1"));
+  const habitQuery = (c) => c.method === "POST" && c.path === `/data_sources/${DS}/query` && c.body?.filter?.created_time;
+  assert.equal(calls.filter(habitQuery).at(-1).body.filter.created_time.on_or_after.slice(0, 10), "2000-01-01");
+  // 別の Worker（1分キャッシュなし）でも、KV があれば最近の分だけ
+  testEnv = { ...testEnv };
+  calls = [];
+  const second = await (await req("GET", "/api/battle")).json();
+  const q = calls.filter(habitQuery).at(-1);
+  assert.notEqual(q.body.filter.created_time.on_or_after.slice(0, 10), "2000-01-01");
+  assert.deepEqual(second.stats, first.stats);
+  assert.equal(second.boss?.damage ?? null, first.boss?.damage ?? null);
+});
+
+test("Notion が混み合い（429）を返したら、少し待ってやり直す", async () => {
+  const real = globalThis.fetch;
+  let busy = 1;
+  globalThis.fetch = async (url, init) => {
+    if (busy-- > 0) return new Response(JSON.stringify({ code: "rate_limited" }), { status: 429, headers: { "Retry-After": "0" } });
+    return real(url, init);
+  };
+  const res = await req("GET", "/api/day?date=2026-10-21");
+  assert.equal(res.status, 200);
 });

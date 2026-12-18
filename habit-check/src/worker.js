@@ -186,18 +186,27 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
+const RETRIES = 2;
+
 function notionClient(env) {
   const base = env.NOTION_API_BASE || NOTION_BASE;
   return async (method, path, body) => {
-    const res = await fetch(base + path, {
-      method,
-      headers: {
-        Authorization: `Bearer ${env.NOTION_TOKEN}`,
-        "Notion-Version": NOTION_VERSION,
-        "Content-Type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    // 混み合い（429）や一時的な失敗（502〜504）は、少し待って2回までやり直す（ぼうけんは一度にたくさん読むので当たりやすい）
+    for (let attempt = 0; ; attempt++) {
+      res = await fetch(base + path, {
+        method,
+        headers: {
+          Authorization: `Bearer ${env.NOTION_TOKEN}`,
+          "Notion-Version": NOTION_VERSION,
+          "Content-Type": "application/json",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (attempt >= RETRIES || ![429, 502, 503, 504].includes(res.status)) break;
+      const after = Number(res.headers.get("Retry-After"));
+      await new Promise((r) => setTimeout(r, Math.min(3000, after > 0 ? after * 1000 : 400 * (attempt + 1))));
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const hint =
@@ -439,7 +448,7 @@ async function sumByQuery(notion, env, key) {
   if (!src || !env[src.ds]) return null;
   try {
     const mine = { property: "プレイヤー", relation: { contains: env.PLAYER_PAGE_ID } };
-    const rows = await queryAll(notion, env[src.ds], { filter: src.only ? { and: [mine, src.only] } : mine }, MAX_PROPERTY_PAGES);
+    const rows = await queryAll(notion, env[src.ds], { filter: src.only ? { and: [mine, src.only] } : mine }, MAX_PROPERTY_PAGES, [src.prop]);
     if (!rows.length) return null; // 1行もなければ rollup のほうを信じる（接続や関連の付け方が違うとき）
     return rows.reduce((a, p) => a + (Number(propValue(p.properties?.[src.prop])) || 0), 0);
   } catch {
@@ -841,14 +850,43 @@ async function loadEvents(notion, env, from) {
   eventsCache.set(env, cache);
   const hit = cache.get(from);
   if (hit && Date.now() - hit.at < EVENTS_TTL) return hit.value;
+  const value = from === STATS_FROM && env.PUSH ? await eventsWithHistory(notion, env) : await fetchEvents(notion, env, from);
+  cache.set(from, { at: Date.now(), value });
+  return value;
+}
+
+// 全期間は毎回読むと重いので、HISTORY_DAYS より前の分は1日1回だけ読んで KV に置き、最近の分だけ Notion に聞いて足す
+const HISTORY_DAYS = 7;
+const HISTORY_KEY = "events-history:v1";
+
+async function eventsWithHistory(notion, env) {
+  const today = jstDate(new Date().toISOString());
+  const cutoff = addDays(today, -HISTORY_DAYS);
+  let old = null;
+  try { old = JSON.parse((await env.PUSH.get(HISTORY_KEY)) || "null"); } catch { old = null; }
+  if (old?.built !== today || old.cutoff !== cutoff) {
+    const all = await fetchEvents(notion, env, STATS_FROM);
+    const habitDays = Object.fromEntries(Object.entries(all.habitDays).filter(([d]) => d < cutoff));
+    const tasks = all.tasks.filter((t) => t.date < cutoff);
+    await env.PUSH.put(HISTORY_KEY, JSON.stringify({ built: today, cutoff, habitDays, tasks })).catch(() => {});
+    return all;
+  }
+  const recent = await fetchEvents(notion, env, cutoff);
+  return { habitDays: { ...old.habitDays, ...recent.habitDays }, tasks: [...old.tasks, ...recent.tasks] };
+}
+
+const TASK_EVENT_PROPS = ["名前", "ステータス", "分類タグ", "重さ", "討伐EXP", "完了日"];
+
+async function fetchEvents(notion, env, from) {
   const [rows, done] = await Promise.all([
     queryAll(notion, env.DATA_SOURCE_ID, {
       filter: { timestamp: "created_time", created_time: { on_or_after: `${from}T00:00:00+09:00` } },
       sorts: [{ timestamp: "created_time", direction: "ascending" }],
-    }, AIBOU_QUERY_PAGES),
+    }, AIBOU_QUERY_PAGES, (p) => p.type === "checkbox" || p.name === "EXP" || p.name === NOTE_PROPERTY),
     queryAll(notion, dsId(env, "TASK_DS_ID"), {
       filter: { and: [{ property: "ステータス", status: { equals: TASK_DONE } }, { property: "完了日", formula: { date: { on_or_after: from } } }] },
-    }, AIBOU_QUERY_PAGES),
+      sorts: [{ timestamp: "created_time", direction: "descending" }],
+    }, AIBOU_QUERY_PAGES, TASK_EVENT_PROPS),
   ]);
   const habitDays = {};
   for (const page of rows) {
@@ -869,9 +907,7 @@ async function loadEvents(notion, env, from) {
     if (typeof exp !== "number" || !exp || !date || date < from) continue;
     tasks.push({ ...monsterOf(page, date), exp, date });
   }
-  const value = { habitDays, tasks };
-  cache.set(from, { at: Date.now(), value });
-  return value;
+  return { habitDays, tasks };
 }
 
 // タスク1件をモンスターとして見る（種族＝分類タグ、格＝重さ、★＝作ってから until までの日数）
@@ -1269,11 +1305,13 @@ async function openMonsters(notion, env) {
 // ---------- 共通 ----------
 const MAX_QUERY_PAGES = 5;
 
-async function queryAll(notion, dataSourceId, body, maxPages = MAX_QUERY_PAGES) {
+// props（列名）を渡すと、その列だけ返してもらう（数式・ロールアップを全部計算させないので、ずっと速い）
+async function queryAll(notion, dataSourceId, body, maxPages = MAX_QUERY_PAGES, props = null) {
   const out = [];
   let cursor;
+  const only = props ? await onlyProps(notion, dataSourceId, props) : "";
   for (let i = 0; i < maxPages; i++) {
-    const res = await notion("POST", `/data_sources/${dataSourceId}/query`, {
+    const res = await notion("POST", `/data_sources/${dataSourceId}/query${only}`, {
       ...body,
       page_size: 100,
       ...(cursor ? { start_cursor: cursor } : {}),
@@ -1283,6 +1321,24 @@ async function queryAll(notion, dataSourceId, body, maxPages = MAX_QUERY_PAGES) 
     cursor = res.next_cursor;
   }
   return out;
+}
+
+// 列名 → Notion の列ID（filter_properties は ID で指定する）。列の形は10分だけ覚えておく
+const propIdCache = new Map();
+const PROP_ID_TTL = 10 * 60e3;
+
+async function onlyProps(notion, dataSourceId, props) {
+  let hit = propIdCache.get(dataSourceId);
+  if (!hit || Date.now() - hit.at > PROP_ID_TTL) {
+    const ds = await notion("GET", `/data_sources/${dataSourceId}`).catch(() => null);
+    if (!ds?.properties) return "";
+    hit = { at: Date.now(), props: ds.properties };
+    propIdCache.set(dataSourceId, hit);
+  }
+  const wanted = typeof props === "function" ? Object.values(hit.props).filter(props).map((p) => p.name) : props;
+  const ids = wanted.map((n) => hit.props[n]?.id).filter(Boolean);
+  if (!ids.length) return "";
+  return "?" + ids.map((id) => `filter_properties=${encodeURIComponent(id)}`).join("&");
 }
 
 function dsId(env, key) {
