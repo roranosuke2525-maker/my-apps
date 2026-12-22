@@ -1,0 +1,29 @@
+</style>
+
+<aside id="side" class="side" aria-label="サイドバー"></aside>
+<div id="sideback" hidden></div>
+<div id="app">
+  <header class="top">
+    <button type="button" class="iconbtn sidebtn" id="sideopen" aria-label="メニューを開く" aria-controls="side" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <div class="ttl"><h1 id="vname">今どこ</h1><button type="button" class="date" id="date" data-dayview="1" aria-label="日付で見る（その日に更新・実行日のタスク）"></button></div>
+    <span class="sync" id="sync"><i></i><span id="synct">読みこみ中</span></span>
+    <button type="button" class="iconbtn" id="find" data-search="1" aria-label="タスクを探す"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></button>
+    <button type="button" class="iconbtn" id="bell" data-alerts="1" aria-label="お知らせ"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="badge" id="alertbadge" hidden></span></button>
+    <button type="button" class="iconbtn" id="reload" aria-label="最新にする"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg></button>
+  </header>
+  <main id="main"></main>
+  <nav class="tabs" aria-label="画面">
+    <button type="button" data-tab="today" title="ME（🧭 ナビ）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>ME</span></button>
+    <button type="button" data-tab="triage" title="仕分け"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="6" width="12" height="14" rx="2"/><path d="M8 3h11a1 1 0 0 1 1 1v13"/></svg><span>仕分け</span></button>
+    <button type="button" data-tab="ai" title="AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M9 9.5l1.5 1.5L13 8.5"/></svg><span>AI</span><span class="badge" id="aibadge" hidden></span></button>
+    <button type="button" data-tab="read" title="読む"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5C5.5 4.5 8.5 4.5 12 6.5c3.5-2 6.5-2 9-1v13c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z"/><path d="M12 6.5v13"/></svg><span>読む</span><span class="badge" id="readbadge" hidden></span></button>
+    <button type="button" data-tab="shop" title="買う"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.2l2.1 11h10.6L20 7.5H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg><span>買う</span><span class="badge" id="shopbadge" hidden></span></button>
+  </nav>
+  <button type="button" class="fab" id="add" aria-label="新しく入れる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+<div id="page" hidden></div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+(() => {

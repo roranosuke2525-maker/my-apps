@@ -4,10 +4,9 @@
   // 今日は ME の「⏭ NEXT・今日」と同じ：実行日が今日まで、または日付なしで今日作ったもの。💡 AI提案 の枠は AI が入れた仮置きで、行き先（場所）を選ぶと採用。
   // カードのボタンも ME と同じ「翌日・AI・保留・完了」。Notion の仕組みは変えない（枠・ステータス・実行日を書くだけ）
   // 🧭 ナビ：Notion の ME の左の列（🧭 ナビ DB の「並び」順）と同じ12の見方（12/18〜）。キー・絵文字・名前・色
-  const NAV = [["today", "⏭", "NEXT・今日", "today"], ["later", "📅", "NEXT・未来", "plan"], ["nextall", "🗂", "NEXT（ぜんぶ）", "next"], ["ai", "🤖", "AI作業", "judge"], ["aitable", "📋", "AI（表）", "judge"], ["waiting", "⏳", "WAITING", "wait"], ["inbox", "📥", "INBOX", "inbox"], ["someday", "🕰", "SOMEDAY", "some"], ["all", "🗺", "ぜんぶ", "next"], ["libnew", "📚", "書庫・新着", "done"], ["libcard", "🗃", "書庫・カード", "done"], ["done", "✅", "完了したタスク", "done"]];
+  const NAV = [["today", "NEXT・今日"], ["later", "NEXT・未来"], ["nextall", "NEXT（ぜんぶ）"], ["ai", "AI作業"], ["aitable", "AI（表）"], ["waiting", "WAITING"], ["inbox", "INBOX"], ["someday", "SOMEDAY"], ["all", "ぜんぶ"], ["libnew", "書庫・新着"], ["libcard", "書庫・カード"], ["done", "完了したタスク"]];
   const NAV_KEYS = NAV.map(([k]) => k);
-  const navName = (k) => { const n = NAV.find(([x]) => x === k); return n ? `${n[1]} ${n[2]}` : ""; };
-  const PLACE_IX = { "💻 社内PC": "next", "📱スマホ": "wait", "🖥 家PC": "some", "🏠 家・外": "done", "": "inbox" };
+  const navName = (k) => NAV.find(([x]) => x === k)?.[1] || "";
   // 枠の名前を絵文字と文字に分ける（「📱スマホ」のように間が無いものもある）
   const plIc = (p) => (p.match(/^\p{Extended_Pictographic}\uFE0F?/u) || [""])[0];
   const plTx = (p) => p.slice(plIc(p).length).trim();
@@ -32,20 +31,13 @@
     if (S.error && S.tasks.length) view.insertAdjacentHTML("beforeend", `<button type="button" class="stale" id="retry">⚠ 新しくできてないみたい（${S.loadedAt ? jstTime(S.loadedAt) : "前"}のデータを表示中）　↻ もう一回</button>`);
     if (!S.mev || !NAV_KEYS.includes(S.mev)) S.mev = NAV_KEYS.includes(store.get("mev")) ? store.get("mev") : "today";
     const loading = S.mode === "loading" && !S.tasks.length;
-    const late = meToday().filter((t) => t.date && t.date < TODAY()).length;
-    const cnt = navCounts();
-    const inbox = cnt.inbox;
-    // スマホは上の帯（横にすべらせる）、広い画面は左のサイドバーで見方を選ぶ
-    view.insertAdjacentHTML("beforeend", `<div class="boxes mev" role="tablist" aria-label="見方（🧭 ナビ）">${NAV.map(([k, ic, n, ix]) => `<button type="button" role="tab" class="bx${k === "today" && late ? " late" : ""}" data-mev="${k}" data-ix="${ix}" aria-selected="${S.mev === k}"><b>${loading ? "…" : cnt[k] ?? "・"}</b><span>${ic} ${n}</span></button>`).join("")}</div>
-      <div class="mevttl"><b>${esc(navName(S.mev))}</b><small>${esc(NAV_SUB[S.mev] || "")}</small></div>
-      ${inbox && S.mev === "today" ? `<button type="button" class="inboxbar" data-cact="triage:inbox"><span>📥 まだ決めていない <b>${inbox}</b>件</span><small>仕分けで分ける ›</small></button>` : ""}
+    const inbox = byStatus(ST.inbox).length;
+    view.insertAdjacentHTML("beforeend", `${inbox && S.mev === "today" ? `<button type="button" class="inboxbar" data-cact="triage:inbox"><span>まだ決めていない <b>${inbox}</b>件</span><small>仕分けで分ける ›</small></button>` : ""}
       <div class="card panel"><div class="scroll swipey" id="melist"></div></div>`);
-    const strip = $(".boxes.mev", view); const on = $('[aria-selected="true"]', strip); if (on) requestAnimationFrame(() => { try { on.scrollIntoView({ block: "nearest", inline: "center" }); } catch { /* なし */ } });
     const box = $("#melist");
-    if (S.slide?.key === "mev") box.classList.add(S.slide.dir > 0 ? "in-l" : "in-r");
     box.innerHTML = loading ? `<div class="empty">読みこみ中…</div>` : (NAV_HTML[S.mev] || meTodayHtml)();
   }
-  // それぞれの見方の一言（ME のナビのページと同じ中身）
+  // それぞれの見方の一言（サイドバーで指すと出る）
   const NAV_SUB = { today: "実行日が今日まで（日付なしは今日作ったもの）。やる場所（枠）ごと", later: "日付が明日より先のもの", nextall: "⏭ NEXT・▶️ DOING をぜんぶ。やる場所（枠）ごと", ai: "🤖 AI に預けたもの。AIアクションごと", aitable: "🤖 AI を表で。新しく動いた順", waiting: "⏳ 返事・届くのを待っているもの", inbox: "📥 入れただけ・まだ決めていないもの", someday: "🕰 いつかやるもの", all: "ステータスごと（開いた見出しは覚えておく）", libnew: "📚 書庫（REFERENCE）の新しい順", libcard: "📚 書庫を分類タグごとのカードで", done: "✅ DONE の新しい順（最近の60件）" };
   const byStatus = (st) => S.tasks.filter((t) => t.status === st && !isKid(t)).sort((a, b) => (b.edited || "").localeCompare(a.edited || ""));
   const meNextAll = () => S.tasks.filter((t) => !isKid(t) && (t.status === ST.next || t.status === ST.doing)).sort(meRank);
@@ -57,7 +49,7 @@
   // 🗂 NEXT（ぜんぶ）：日付に関係なく、やる場所（枠）ごと
   function meNextAllHtml() {
     const list = meNextAll(); if (!list.length) return `<div class="empty">⏭ NEXT はないよ</div>`;
-    return [...WAKU, ""].map((p) => { const ts = list.filter((t) => (WAKU.includes(t.waku) ? t.waku : "") === p); if (!ts.length) return ""; return `<div class="plsec" data-ix="${PLACE_IX[p] || "today"}">${secHead(p || "📍 場所なし", ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>`; }).join("") + `<div class="ghint mute">→ 右にスワイプで完了　← 左で翌日　長押しで日付・状態</div>`;
+    return `<div class="cols">` + [...WAKU, ""].map((p) => { const ts = list.filter((t) => (WAKU.includes(t.waku) ? t.waku : "") === p); if (!ts.length) return ""; return `<div class="plsec">${secHead(p || "📍 場所なし", ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>`; }).join("") + `</div><div class="ghint mute">→ 右にスワイプで完了　← 左で翌日　長押しで日付・状態</div>`;
   }
   // 📋 AI（表）：名前・AIアクション・NEXT・更新を表で
   function meAiTableHtml() {
@@ -116,8 +108,8 @@
   }
   // AI が入れたカード：行き先（場所）を押すと採用。保留も選べる
   function aiCard(t) {
-    return `<div class="rw"><div class="row mecard aiput" data-id="${t.id}" style="--c:var(--ix-today)"><div class="mc"><button type="button" class="main" data-open="${t.id}"><span class="nm">${esc(t.name)}</span>${t.why ? `<span class="why">💡 ${esc(t.why)}</span>` : ""}${t.next ? `<span class="sub">→ ${esc(t.next)}</span>` : ""}</button>
-      <div class="adopt"><small>どこでやる？</small>${PLACES.map((p) => `<button type="button" class="ma pl" data-adopt="${t.id}|${p}" data-ix="${PLACE_IX[p]}">${plIc(p)}<i>${esc(plTx(p))}</i></button>`).join("")}<button type="button" class="ma" data-mact="some:${t.id}">保留</button></div></div></div></div>`;
+    return `<div class="rw"><div class="row mecard aiput" data-id="${t.id}"><div class="mc"><button type="button" class="main" data-open="${t.id}"><span class="nm">${esc(t.name)}</span>${t.why ? `<span class="why">💡 ${esc(t.why)}</span>` : ""}${t.next ? `<span class="sub">→ ${esc(t.next)}</span>` : ""}</button>
+      <div class="adopt"><small>どこでやる？</small>${PLACES.map((p) => `<button type="button" class="ma pl" data-adopt="${t.id}|${p}">${plIc(p)}<i>${esc(plTx(p))}</i></button>`).join("")}<button type="button" class="ma" data-mact="some:${t.id}">保留</button></div></div></div></div>`;
   }
 
   // ⏭ 今日：いまいる場所を選ぶと、その場所でできるものだけが上に出る
@@ -126,12 +118,12 @@
     const here = S.place ?? guessPlace();
     const by = new Map([...PLACES, ""].map((p) => [p, []]));
     for (const t of mine) by.get(PLACES.includes(t.waku) ? t.waku : "")?.push(t);
-    let html = `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" data-ix="${PLACE_IX[p]}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
+    let html = `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
     if (mine.length) html += `<button type="button" class="zentry" data-split=""><span>🪶 重いな…と思ったら「ひとつずつ」</span><small>1つ選んで小さく分け、目の前の一歩だけやる ›</small></button>`;
     if (aiPut.length) html += secHead("💡 AIが今日に入れた（場所を選ぶと採用）", aiPut.length, " aisec") + aiPut.map(aiCard).join("");
-    const sec = (p, open = true) => { const ts = by.get(p); if (!ts.length) return ""; const name = p || "📍 場所なし"; return open ? `<div class="plsec" data-ix="${PLACE_IX[p]}">${secHead(name, ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>` : `<details class="plsec more" data-ix="${PLACE_IX[p]}"><summary>${esc(name)}<small>${ts.length}</small></summary>${ts.map((t) => meCard(t)).join("")}</details>`; };
+    const sec = (p, open = true) => { const ts = by.get(p); if (!ts.length) return ""; const name = p || "📍 場所なし"; return open ? `<div class="plsec">${secHead(name, ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>` : `<details class="plsec more"><summary>${esc(name)}<small>${ts.length}</small></summary>${ts.map((t) => meCard(t)).join("")}</details>`; };
     if (here) { html += sec(here); const rest = [...PLACES, ""].filter((p) => p !== here && by.get(p).length); if (rest.length) html += `<div class="sech other"><span>ほかの場所</span><small>${rest.reduce((n, p) => n + by.get(p).length, 0)}</small></div>` + rest.map((p) => sec(p, false)).join(""); }
-    else html += [...PLACES, ""].map((p) => sec(p)).join("");
+    else html += `<div class="cols">${[...PLACES, ""].map((p) => sec(p)).join("")}</div>`;
     const done = S.doneToday.length;
     if (!all.length) html += `<div class="alldone"><b>${done ? "今日のぶんはおしまい！おつかれさま" : "今日やることはまだないよ"}</b><span>${done ? "よゆうがあれば「📅 これから」から1つ足してもいいし、休んでもいい" : "「📅 これから」や「🗺 ぜんぶ」から「今日」を押して入れよう"}</span></div>`;
     else if (here && !by.get(here).length) html += `<div class="empty">${esc(here)}でできることは今日はないよ。ほかの場所を開くか、休もう</div>`;
@@ -165,31 +157,10 @@
   function meAiHtml() {
     const list = meAi(); if (!list.length) return `<div class="empty">AIに預けているものはないよ</div>`;
     const html = AI_ORDER.map((a) => { const ts = list.filter((t) => (t.ai || "") === a).sort((x, y) => (y.edited || "").localeCompare(x.edited || "")); if (!ts.length) return ""; const turn = AI_TURN[a]; return `<div class="aisec2">${secHead(`${a || "印なし"}　${a ? AI_LABEL[a] || "" : "何をしてほしいか未定"}`, ts.length, turn === "me" ? " me" : "", turn ? `<span class="turn ${turn}">${TURN_TX[turn]}</span>` : "")}${ts.map((t, i) => rowHtml(t, i, { check: false })).join("")}</div>`; }).join("");
-    return html + `<div class="sfoot"><button type="button" class="btn" data-gotab="ai">AIタブでくわしく決める ›</button></div>`;
+    return `<div class="cols">${html}</div><div class="sfoot"><button type="button" class="btn" data-gotab="ai">AIタブでくわしく決める ›</button></div>`;
   }
   const secHead = (title, n, extra = "", btn = "") => `<div class="sech${extra}"><span>${esc(title)}</span><small>${n}</small>${btn}</div>`;
   const pullRows = (list) => list.map((t) => `<div class="row pick" data-id="${t.id}" style="--c:var(--s-next)"><span class="dot"></span><button type="button" class="main" data-open="${t.id}"><span class="nm">${esc(t.name)}</span><span class="sub">${esc([t.date ? metaOf(t).tx : "", t.next || t.tag || ""].filter(Boolean).join("・") || `${ageOf(t)}日`)}</span></button><button type="button" class="qc" data-pulltoday="${t.id}">今日</button></div>`).join("");
-  // 今日の段：持ち越し → 今日 → 済み
-  function todayListHtml(loading) {
-    const d = TODAY(); const all = stageItems("today"); const lt = all.filter((t) => t.date < d); const now = all.filter((t) => t.date >= d); const done = S.doneToday.length;
-    const rows = (list, meta) => list.map((t, i) => rowHtml(t, i, { meta })).join("");
-    let html = "";
-    if (lt.length) html += secHead("持ち越し（あせらずに）", lt.length, " late", `<button type="button" class="qc" data-cact="late:today">ぜんぶ今日に</button>`) + rows(lt, "late");
-    if (now.length) html += secHead("今日", now.length) + rows(now, "weight");
-    if (!all.length) html += loading ? `<div class="empty">読みこみ中…</div>` : `<div class="alldone"><b>${done ? "今日のぶんはおしまい！おつかれさま" : "今日やることはまだないよ"}</b><span>${done ? "よゆうがあれば「予定」や「次にやる」から1つ足してもいいし、休んでもいい" : "「予定」か「次にやる」から「今日」を押して入れよう"}</span></div>`;
-    if (done) html += `<details class="donebox"${!all.length ? " open" : ""}><summary><span>済み</span><small>${done}</small></summary>${S.doneToday.map((t, i) => rowHtml(t, i, { check: false })).join("")}</details>`;
-    return html + `<div class="ghint mute">→ 右にスワイプでできた！　← 左で明日に　長押しで日付・状態</div>`;
-  }
-  // 予定の段：1週間は日ごと、その先はまとめて
-  function planListHtml(items) {
-    const d = TODAY(); const w = addDays(d, 7); const byDay = new Map(); const later = [];
-    for (const t of items) { if (t.date && t.date <= w) { if (!byDay.has(t.date)) byDay.set(t.date, []); byDay.get(t.date).push(t); } else later.push(t); }
-    let html = "";
-    for (const [day, ts] of byDay) html += secHead(`${day === addDays(d, 1) ? "明日" : WD[dow(day)] + "曜"}　${md(day)}`, ts.length) + pullRows(ts);
-    if (later.length) html += secHead("先の予定（8日より先）", later.length) + pullRows(later);
-    return html + `<div class="ghint mute">「今日」で今日の段へ　長押しで日付・状態</div>`;
-  }
-
   // ================= 行の操作：スワイプ（右＝済み・左＝明日）と長押し（日付・状態の変更） =================
   (() => {
     let g = null, lpTimer = 0; const THR = 84;
@@ -227,10 +198,3 @@
     document.addEventListener("scroll", cancel, true);
   })();
 
-  // ================= もっと（読む・買う・ニュース・運用・DB） =================
-  const MORE = [["ai", "AI", "AIに預けた・AIの番", () => myTurn().length], ["read", "読む", "しおりを挟んだ資料", () => S.readList.filter(isRead).length], ["shop", "買う", "買い物リストと在庫", () => stockSoon().length], ["news", "ニュース", "今朝の見出し", () => 0], ["log", "運用", "使い方と診断", () => 0], ["db", "DB", "すべてのデータベース", () => 0]];
-  const MORE_ICON = { ai: `<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M9 9.5l1.5 1.5L13 8.5"/>`, read: `<path d="M3 5.5C5.5 4.5 8.5 4.5 12 6.5c3.5-2 6.5-2 9-1v13c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z"/><path d="M12 6.5v13"/>`, shop: `<path d="M3 4h2.2l2.1 11h10.6L20 7.5H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>`, news: `<path d="M5 4h12v15a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"/><path d="M17 8h2a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2M8 8h6M8 12h6M8 16h4"/>`, log: `<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>`, db: `<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>` };
-  const inMore = (tab) => MORE.some(([k]) => k === tab);
-  function openMore() {
-    modal(`<h3 class="mh">もっと</h3><div class="moregrid">${MORE.map(([k, n, d, badge]) => { const b = badge(); return `<button type="button" data-gotab="${k}" aria-pressed="${S.tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MORE_ICON[k]}</svg><b>${n}</b><small>${d}</small>${b ? `<i class="badge">${b}</i>` : ""}</button>`; }).join("")}</div><div class="form" style="padding-top:0"><button type="button" class="btn" data-mclose="1">閉じる</button></div>`);
-  }

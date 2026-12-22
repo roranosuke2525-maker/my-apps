@@ -1,24 +1,18 @@
   // ================= 描画 =================
   const main = $("#main");
   function render() {
-    for (const b of document.querySelectorAll("nav [data-tab]")) b.setAttribute("aria-pressed", String(b.dataset.tab === S.tab || (b.dataset.tab === "more" && inMore(S.tab))));
-    const mb = $("#morebadge"); if (mb) { const n = MORE.reduce((a, [, , , f]) => a + (f() ? 1 : 0), 0); mb.hidden = !n; }
+    for (const b of document.querySelectorAll("nav [data-tab]")) b.setAttribute("aria-pressed", String(b.dataset.tab === S.tab));
     const mine = myTurn().length; const bd = $("#aibadge"); bd.hidden = !mine; bd.textContent = mine;
     alertBadge();
-    const dgb = $("#diagbadge"); if (dgb) { const n = checkBadge(); dgb.hidden = !n; dgb.textContent = n; }
-    const sv = $("#savebadge"); if (sv) { const n = saveAlerts(); sv.hidden = !n; sv.textContent = n; }
     const rb = $("#readbadge"); const rn = S.readList.filter(isRead).length; if (rb) { rb.hidden = !rn; rb.textContent = rn; }
     const soon = stockSoon().length; const sb = $("#shopbadge"); sb.hidden = !soon; sb.textContent = soon;
     $("#date").textContent = TODAY_TXT();
     const warped = render.lastTab && render.lastTab !== S.tab;
-    // 手帳のページをめくる向き：下のタブの並びで右へ進むなら前へ、左なら戻る
-    const order = [...document.querySelectorAll("nav [data-tab]")].map((b) => b.dataset.tab);
-    const back = warped && order.indexOf(S.tab) < order.indexOf(render.lastTab);
     render.lastTab = S.tab; document.body.dataset.tab = S.tab;
     const keep = warped ? {} : Object.fromEntries([...main.querySelectorAll(".scroll[id]")].map((e) => [e.id, e.scrollTop])); // 描き直してもスクロール位置を保つ
-    main.innerHTML = `<div class="view${warped && !reduce ? ` warp turn${back ? " back" : ""}` : ""}"></div>`;
+    main.innerHTML = `<div class="view${warped ? " enter" : ""}"></div>`;
     const view = $(".view", main);
-    ({ today: renderToday, flow: renderToday, ai: renderAi, save: renderSave, triage: renderTriage, shop: renderShop, read: renderRead, news: renderNews, log: renderLog, db: renderDbHome })[S.tab](view);
+    ({ today: renderToday, ai: renderAi, save: renderSave, triage: renderTriage, shop: renderShop, read: renderRead, news: renderNews, log: renderLog, db: renderDbHome })[S.tab](view);
     for (const [id, top] of Object.entries(keep)) { const e = document.getElementById(id); if (e) e.scrollTop = top; }
     S.slide = null;
     renderConciergeFab();
@@ -43,24 +37,17 @@
     const d = el.dataset;
     if (el.id === "add") { openCapture(); return; }
     if (el.id === "reload" || el.id === "retry") { load(); return; }
-    if (d.tab === "more") { openMore(); return; }
     if (d.tab) { S.tab = d.tab; if (d.tab !== "db") S.dbOpen = null; render(); return; }
     if (d.gotab) { closeModal(); S.tab = d.gotab; if (d.gotab !== "db") S.dbOpen = null; render(); return; }
     if (d.pulltoday) { const t = known.get(d.pulltoday); if (t) { buzz(); move(t, "today"); } return; }
     if (d.gostage) { S.tab = "today"; S.mev = { today: "today", plan: "later", ai: "ai" }[d.gostage] || "all"; render(); return; }
-    if (d.mev) { const dir = el.closest("#side") ? 0 : NAV_KEYS.indexOf(d.mev) - NAV_KEYS.indexOf(S.mev || "today"); S.slide = dir ? { key: "mev", dir } : null; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
+    if (d.mev) { S.tab = "today"; S.mev = d.mev; store.set("mev", d.mev); buzz(); render(); return; }
     if (d.place != null && el.closest(".placebar")) { S.place = d.place; buzz(); render(); return; }
     if (d.split != null && !el.closest("#modal")) { buzz(); if (d.split) zOpen(d.split); else zPick(); return; }
     if (d.implgo) { const t = known.get(d.implgo); if (!t) return; buzz(); const on = t.go !== "__YES__";
       setProps(t, on ? { "🚀 実装GO": "__YES__", "ステータス": ST.ai, "AIアクション": "🔍" } : { "🚀 実装GO": "__NO__" }, on ? `🚀 実装GO。次の定時処理（${nextRun()}）で実装までやってもらうよ` : "実装GOを外したよ").then(() => { if (PG?.task === t && $("#pprops")) { $("#pprops").innerHTML = propsHtml(); drawAiBar(); } }); return; }
     if (d.mact) { const [k, id] = d.mact.split(":"); const t = known.get(id); if (t && MOVES[k]) { buzz(); el.closest(".rw")?.classList.add("leaving"); setTimeout(() => move(t, k), reduce ? 0 : 220); } return; }
     if (d.adopt) { const [id, w] = d.adopt.split("|"); const t = known.get(id); if (t) { buzz(); setProps(t, { "枠": w }, `「${short(t.name, 18)}」は${w}でやろう。採用したよ`); } return; }
-    if (d.stage) { S.stage = d.stage; render(); return; }
-    if (d.nlens) { S.nextLens = d.nlens; S.nextGroup = ""; render(); return; }
-    if (d.ngroup != null && el.closest(".ngroups")) { S.nextGroup = d.ngroup; render(); return; }
-    if (d.nbulk) { nextBulk(el, d.nbulk); return; }
-    if (d.bgo != null) { document.getElementById("board")?.goTo?.(+d.bgo); return; }
-    if (d.sview) { S.stageView = d.sview; render(); return; }
     if (d.done) { const t = known.get(d.done); if (!t) return; buzz(); el.classList.add("on"); const rw = el.closest(".row"); rw?.classList.add("strike"); setTimeout(() => rw?.classList.add("gone"), reduce ? 0 : 420); setTimeout(() => move(t, "done"), reduce ? 0 : 680); return; }
     if (d.pg) { const [key, dir] = [d.pg.slice(0, d.pg.lastIndexOf(":")), +d.pg.slice(d.pg.lastIndexOf(":") + 1)]; S.page[key] = (S.page[key] || 0) + dir; S.slide = { key, dir }; render(); return; }
     if (d.aiseg) { S.aiSeg = d.aiseg; render(); return; }
@@ -129,7 +116,6 @@
     if (d.quick) { openQuick.back = !!el.closest(".search"); openQuick(d.quick); return; }
     if (d.qk) { const host = el.closest("[data-qt]"); const t = host && known.get(host.dataset.qt); if (!t) return; const inT = !!el.closest(".tips"); if (!inT && el.closest("#modal")) closeModal(); const back = openQuick.back; openQuick.back = false; applyQuick(t, d.qk).then(() => { if (inT && !$("#modal").hidden) openConcierge(); else if (back) openSearch(); }); return; }
     if (d.mopen) { closeModal(); openTask(d.mopen); return; }
-    if (d.stagestep) { stageStep(+d.stagestep); return; }
     if (d.concierge) { openConcierge(); return; }
     if (d.search) { openSearch(); return; }
     if (d.readseg) { S.readSeg = d.readseg; render(); return; }
@@ -201,8 +187,8 @@
   document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
 
   // ================= 階層をスワイプで行き来する =================
-  // ページ・DBの中：右へスワイプで1つ戻る／流れの一覧：左右で隣の段／下のタブバー：左右で隣のタブ
-  const TABS = ["today", "save", "triage", "ai", "read", "shop", "news", "log", "db"];
+  // ページ・DBの中：右へスワイプで1つ戻る／下のタブバー：左右で隣のタブ
+  const TABS = ["today", "triage", "ai", "read", "shop"];
   (() => {
     let g = null;
     addEventListener("pointerdown", (e) => { if (e.button > 0) return; g = { x: e.clientX, y: e.clientY, t: performance.now(), el: e.target, id: e.pointerId }; }, true);
@@ -214,9 +200,8 @@
       const edge = G.x < 40;
       if (!$("#modal").hidden) { if (dx > 0 && el.closest("#modal")) closeModal(); return; }
       if (!$("#page").hidden) { if (dx > 0 && (edge || !el.closest(".ed"))) { swipeGuard(); closePage(); } return; }
-      if (el.closest("nav.tabs")) { const i = Math.max(0, TABS.indexOf(S.tab)) + (dx < 0 ? 1 : -1); if (TABS[i]) { swipeGuard(); S.tab = TABS[i]; if (S.tab !== "db") S.dbOpen = null; render(); } return; }
+      if (el.closest("nav.tabs")) { const i = TABS.includes(S.tab) ? TABS.indexOf(S.tab) + (dx < 0 ? 1 : -1) : 0; if (TABS[i]) { swipeGuard(); S.tab = TABS[i]; if (S.tab !== "db") S.dbOpen = null; render(); } return; }
       if (S.tab === "db" && S.dbOpen && dx > 0) { swipeGuard(); S.dbOpen = null; render(); return; }
-      if (S.tab === "today" && el.closest("[data-swipestage], .pipe, .park")) { swipeGuard(); stageStep(dx < 0 ? 1 : -1); }
     }, true);
     function swipeGuard() { const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => removeEventListener("click", stop, { capture: true }), 300); }
   })();

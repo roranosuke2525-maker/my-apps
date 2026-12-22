@@ -11,7 +11,12 @@
       : [["イベント", x.event], ["日時", x.at ? `${md(jst(Date.parse(x.at)))} ${jstTime(Date.parse(x.at))}` : ""], ["内容", x.body]];
     openPage({ kind, id: x.id, url: x.url, title: x.name, titleProp: "名前", fields, crumb: { diag: "DB_診断レポート", log: "DB_運用ログ", goal: "DB_目標", proj: "DB_プロジェクト" }[kind] });
   }
+  async function flushEditor() {
+    const E = ED; if (!E || !(E.dirty || E.saving)) return;
+    clearTimeout(E.timer); setSaveState("保存中…"); for (let i = 0; i < 60 && (E.dirty || E.saving); i++) { if (!E.saving && E.dirty) saveEditor(); await sleep(150); }
+  }
   async function openPage(P) {
+    if (ED) await flushEditor();
     PG = P;
     const el = $("#page"); el.hidden = false;
     el.innerHTML = `<div class="pbar"><button type="button" class="iconbtn" data-close="1" aria-label="戻る">‹</button><span class="crumb">${esc(P.crumb || "")}</span><span class="savestate" id="savestate"></span><a href="${esc(P.url)}" target="_blank" rel="noopener">Notionで開く</a></div>
@@ -27,8 +32,7 @@
     } catch (err) { if (PG === P) $("#edbox").innerHTML = `<div class="empty">${esc(errText(err))}</div>`; }
   }
   async function closePage() {
-    const E = ED;
-    if (E && (E.dirty || E.saving)) { clearTimeout(E.timer); setSaveState("保存中…"); for (let i = 0; i < 60 && (E.dirty || E.saving); i++) { if (!E.saving && E.dirty) saveEditor(); await sleep(150); } }
+    await flushEditor();
     ED = null; PG = null; closeMenus(); $("#fmtbar")?.remove();
     $("#page").hidden = true; $("#page").innerHTML = ""; render();
   }

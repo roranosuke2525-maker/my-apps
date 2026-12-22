@@ -167,118 +167,6 @@
     if (k === "ai") return items.sort((a, b) => (AI_TURN[b.ai] === "me") - (AI_TURN[a.ai] === "me") || (b.edited || "").localeCompare(a.edited || ""));
     return items.sort((a, b) => (b.edited || "").localeCompare(a.edited || ""));
   }
-  function groupBy(items, k) {
-    const key = { today: (t) => t.waku || "枠なし", done: (t) => t.waku || "枠なし", plan: (t) => (t.date ? `${md(t.date)}（${WD[dow(t.date)]}）` : "—"), ai: (t) => (t.ai ? `${t.ai} ${AI_LABEL[t.ai]}` : "印なし") }[k] || ((t) => t.tag || "分類なし");
-    const m = new Map(); for (const t of items) { const g = key(t); if (!m.has(g)) m.set(g, []); m.get(g).push(t); }
-    return [...m];
-  }
-  // ボード：ジャンル（列）を横にスクロール。今の列を真ん中に、前後の列を左右に少し見せる。列の中は縦にスクロール
-  function boardHtml(box, items) {
-    const groups = groupBy(items, S.stage); S.boardAt = S.boardAt || {};
-    const cur = Math.max(0, Math.min(S.boardAt[S.stage] ?? 0, groups.length - 1));
-    const card = (t) => `<button type="button" class="bcard" data-open="${t.id}">${esc(t.name)}<span class="sub">${esc(t.next || metaOf(t).tx)}</span></button>`;
-    box.outerHTML = `<div class="bnav" id="bnav">${groups.map(([g, l], i) => `<button type="button" class="qc" data-bgo="${i}" aria-pressed="${i === cur}">${esc(g)}<b>${l.length}</b></button>`).join("")}</div>
-      <div class="board peek" id="board">${groups.map(([g, list], i) => `<div class="col${i === cur ? " on" : ""}" data-bi="${i}"><h4>${i ? `<button type="button" class="bside" data-bgo="${i - 1}">‹ ${esc(groups[i - 1][0])}</button>` : `<span class="bside"></span>`}<span class="bname">${esc(g)}<span class="num mute">${list.length}</span></span>${i < groups.length - 1 ? `<button type="button" class="bside r" data-bgo="${i + 1}">${esc(groups[i + 1][0])} ›</button>` : `<span class="bside"></span>`}</h4><div class="cscroll">${list.map(card).join("")}</div></div>`).join("")}</div>`;
-    const b = $("#board"); if (!b) return;
-    const cols = [...b.children];
-    const mark = (k) => {
-      if (S.boardAt[S.stage] === k && cols[k]?.classList.contains("on")) return;
-      S.boardAt[S.stage] = k; cols.forEach((c, n) => c.classList.toggle("on", n === k));
-      document.querySelectorAll("#bnav [data-bgo]").forEach((x, n) => { x.setAttribute("aria-pressed", n === k); if (n === k) x.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); });
-    };
-    const centerOf = (c) => c.offsetLeft + c.offsetWidth / 2 - b.clientWidth / 2;
-    requestAnimationFrame(() => { if (cols[cur]) b.scrollLeft = centerOf(cols[cur]); cols.forEach((c, n) => c.classList.toggle("on", n === cur)); });
-    let tm; b.addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(() => { const mid = b.scrollLeft + b.clientWidth / 2; let best = 0, bd = 1e9; cols.forEach((c, n) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = n; } }); mark(best); }, 80); }, { passive: true });
-    b.goTo = (k) => { const c = cols[k]; if (c) b.scrollTo({ left: centerOf(c), behavior: "smooth" }); };
-  }
-  function tableHtml(items) {
-    return `<table class="grid"><thead><tr><th>名前</th><th>ステータス</th><th>実行日</th><th>枠</th><th>重さ</th><th>分類</th><th>AI</th><th>次の一歩</th><th>最終更新</th></tr></thead><tbody>${items.map((t) => `<tr class="click" data-open="${t.id}"><td>${esc(short(t.name, 22))}</td><td>${esc(t.status)}</td><td class="${metaOf(t).late ? "late" : ""}">${t.date ? md(t.date) : ""}</td><td>${esc(t.waku || "")}</td><td>${esc(t.weight || "")}</td><td>${esc(t.tag || "")}</td><td>${esc(t.ai || "")}</td><td>${esc(short(t.next || "", 20))}</td><td class="mute">${esc(updTx(t))}</td></tr>`).join("")}</tbody></table>`;
-  }
-
-  // ================= 次にやる：いろんな見方で分けて、決めやすくする =================
-  // 見方（レンズ）ごとにグループへ分け、グループを選ぶと絞れる。グループごとに「まとめて動かす」ボタンと決め方のヒント
-  const AGE_G = [["3日以内", 0, 3], ["1週間以内", 4, 7], ["2週間以内", 8, 14], ["1か月以内", 15, 30], ["1か月以上", 31, 1e9]];
-  const NEXT_LENS = {
-    age: { name: "滞留", hint: "古いほど下に。2週間以上動いていないものは、やらないなら いつか へ、迷うなら AI に調べてもらう",
-      key: (t) => (AGE_G.find(([, a, b]) => ageOf(t) >= a && ageOf(t) <= b) || AGE_G[4])[0], order: AGE_G.map((g) => g[0]),
-      acts: (g) => (["2週間以内", "1か月以内", "1か月以上"].includes(g) ? [["some", "全部 いつかへ"]] : [["today", "全部 今日に"]]) },
-    tag: { name: "ジャンル", hint: "同じジャンルはまとめて片づけると速い。気分が乗るジャンルから1つ選んで今日に",
-      key: (t) => t.tag || "分類なし", acts: () => [["today", "全部 今日に"], ["some", "全部 いつかへ"]] },
-    waku: { name: "場所", hint: "今いる場所でできるものだけを見る。💻 社内PC は会社のブラウザ、📱スマホ は5〜15分、🖥 家PC は家のPC、🏠 家・外 は体を動かす",
-      key: (t) => t.waku || "枠なし", order: [...WAKU, "枠なし"], acts: () => [["today", "全部 今日に"]] },
-    weight: { name: "重さ", hint: "S は5分で終わる。S を先に片づけると数が減って頭が軽くなる。XL は分解しないと進まない",
-      key: (t) => ({ S: "S 5分", M: "M 30分", L: "L 1〜2時間", XL: "XL 半日以上" }[t.weight] || "重さなし"), order: ["S 5分", "M 30分", "L 1〜2時間", "XL 半日以上", "重さなし"],
-      acts: (g) => (g.startsWith("XL") ? [["deep", "全部 AIと分解"]] : g.startsWith("S") ? [["today", "全部 今日に"]] : [["tomorrow", "全部 明日に"]]) },
-    link: { name: "つながり", hint: "目標につながるものは優先。単発で古いものは手放しても困らないことが多い",
-      key: (t) => (t.goals?.length ? "🎯 目標につながる" : t.projects?.length ? "📁 プロジェクトの一部" : "単発"), order: ["🎯 目標につながる", "📁 プロジェクトの一部", "単発"],
-      acts: (g) => (g === "単発" ? [["some", "全部 いつかへ"]] : [["today", "全部 今日に"]]) },
-    ready: { name: "準備", hint: "次の一歩が空のものは手が止まる。開いて一歩を書くか、AI と分解する",
-      key: (t) => (t.ai === "🔍✅" ? "🔍✅ 調べ終わった" : t.next ? "一歩あり" : "一歩なし"), order: ["一歩あり", "🔍✅ 調べ終わった", "一歩なし"],
-      acts: (g) => (g === "一歩なし" ? [["deep", "全部 AIと分解"]] : [["today", "全部 今日に"]]) },
-  };
-  function nextGroups(items) {
-    const L = NEXT_LENS[S.nextLens] || NEXT_LENS.age; const m = new Map();
-    for (const t of items) { const g = L.key(t); if (!m.has(g)) m.set(g, []); m.get(g).push(t); }
-    const ord = L.order || [...m.keys()].sort((a, b) => m.get(b).length - m.get(a).length || a.localeCompare(b, "ja"));
-    return ord.filter((g) => m.has(g)).map((g) => [g, m.get(g).sort((a, b) => ageOf(b) - ageOf(a))]);
-  }
-  function nextLensBar(items) {
-    const groups = nextGroups(items); if (S.nextGroup && !groups.some(([g]) => g === S.nextGroup)) S.nextGroup = "";
-    return `<div class="nlens"><div class="seg">${Object.entries(NEXT_LENS).map(([k, l]) => `<button type="button" data-nlens="${k}" aria-pressed="${S.nextLens === k}">${l.name}</button>`).join("")}</div>
-      <div class="ngroups"><button type="button" class="qc${S.nextGroup ? "" : " on"}" data-ngroup="">すべて<small>${items.length}</small></button>${groups.map(([g, l]) => `<button type="button" class="qc${S.nextGroup === g ? " on" : ""}" data-ngroup="${esc(g)}">${esc(g)}<small>${l.length}</small></button>`).join("")}</div>
-      <p class="nhint">${esc((NEXT_LENS[S.nextLens] || NEXT_LENS.age).hint)}</p></div>`;
-  }
-  function nextLensList(items) {
-    const L = NEXT_LENS[S.nextLens] || NEXT_LENS.age;
-    const groups = nextGroups(items).filter(([g]) => !S.nextGroup || g === S.nextGroup);
-    return groups.map(([g, list]) => `<div class="sech"><span>${esc(g)}</span><small>${list.length}</small>${L.acts(g).map(([mv, n]) => `<button type="button" class="qc" data-nbulk="${esc(`${S.nextLens}|${g}|${mv}`)}">${n}</button>`).join("")}</div>${list.map((t, i) => rowHtml(t, i, { meta: "weight" })).join("")}`).join("");
-  }
-  // まとめて動かす（2回押しで確定）
-  async function nextBulk(el, spec) {
-    const [lens, g, mv] = spec.split("|"); const L = NEXT_LENS[lens]; const mvDef = MOVES[mv]; if (!L || !mvDef) return;
-    const list = inStage("next").filter((t) => L.key(t) === g); if (!list.length) return;
-    if (!el.classList.contains("arm")) { el.classList.add("arm"); const was = el.textContent; el.textContent = `${list.length}件を${mvDef.label.replace(/（.*）/, "")}？`; setTimeout(() => { if (el.isConnected) { el.classList.remove("arm"); el.textContent = was; } }, 3000); return; }
-    for (const t of list) await setProps(t, mvDef.props(t), `${g} の ${list.length}件 → ${mvDef.label}`, { undo: false, quiet: t !== list[0] });
-  }
-
-  // ================= 流れ（GTD） =================
-  // 本流：集める → 決める → 日を決める → やる → 終わる。待ち・いつか・資料は横の置き場。AI は独立した AI タブで扱う
-  const FLOW_MAIN = ["inbox", "next", "plan", "today", "done"];
-  const FLOW_SIDE = ["wait", "some", "ref"];
-  const FLOW_ORDER = [...FLOW_MAIN, ...FLOW_SIDE];
-  const FLOW_VERB = { inbox: "集めた", next: "やると決めた", plan: "日を決めた", today: "今日やる", done: "終わった", wait: "相手待ち", some: "寝かせ中", ref: "取っておく" };
-  function stageStep(dir) {
-    const i = FLOW_ORDER.indexOf(S.stage); const j = Math.max(0, Math.min(FLOW_ORDER.length - 1, (i < 0 ? 0 : i) + dir));
-    if (FLOW_ORDER[j] === S.stage) return;
-    S.stage = FLOW_ORDER[j]; S.slide = { key: "stage", dir }; render();
-  }
-  function renderFlow(view) {
-    if (!FLOW_ORDER.includes(S.stage)) S.stage = "today";
-    const d = TODAY(); const late = lateOf().length;
-    const cnt = Object.fromEntries(FLOW_ORDER.map((k) => [k, inStage(k).length]));
-    const inflow = [...S.tasks, ...S.doneToday, ...S.refs].filter((t) => t.created && jst(Date.parse(t.created)) === d && t.status !== ST.ai).length;
-    const maxAge = (k) => Math.max(0, ...inStage(k).map(ageOf));
-    const soon = stageItems("plan")[0];
-    const sub = { inbox: inflow ? `今日 +${inflow}` : cnt.inbox ? `最古 ${maxAge("inbox")}日` : "空っぽ", next: cnt.next ? `最古 ${maxAge("next")}日` : "—", plan: soon ? `次 ${md(soon.date)}` : "—", today: late ? `遅れ ${late}` : cnt.today ? "のこり" : "完了", done: "今日" };
-    const loading = S.mode === "loading" && !S.tasks.length;
-    view.insertAdjacentHTML("beforeend", `<div class="pipe" role="tablist" aria-label="流れ">${FLOW_MAIN.map((k) => `<button type="button" role="tab" class="step" data-stage="${k}" data-ix="${k}" aria-pressed="${S.stage === k}" title="${STAGES[k].sub}"><span class="n">${loading ? "…" : cnt[k]}</span><span class="k">${STAGES[k].name}</span><span class="s${k === "today" && late ? " late" : ""}">${esc(sub[k])}</span></button>`).join("")}</div>
-      <div class="park"><span class="lbl">置き場</span>${FLOW_SIDE.map((k) => `<button type="button" class="pk" data-stage="${k}" data-ix="${k}" style="--c:${STAGES[k].c}" aria-pressed="${S.stage === k}"><i></i>${STAGES[k].name}<b>${loading ? "…" : cnt[k]}${k === "ref" && S.refMore ? "+" : ""}</b></button>`).join("")}</div>
-      <div class="card panel" id="stagepanel" data-swipestage="1"></div>`);
-    const st = STAGES[S.stage]; const items = stageItems(S.stage); const pos = FLOW_ORDER.indexOf(S.stage);
-    const panel = $("#stagepanel");
-    panel.innerHTML = `<div class="panel-head"><button type="button" class="iconbtn sm" data-stagestep="-1" ${pos ? "" : "disabled"} aria-label="前の段">‹</button><span class="dot" style="--c:${st.c}"></span><span class="ttl"><b>${st.name}</b><small>${esc(FLOW_VERB[S.stage])}・${items.length}件</small></span><button type="button" class="iconbtn sm" data-stagestep="1" ${pos < FLOW_ORDER.length - 1 ? "" : "disabled"} aria-label="次の段">›</button><div class="seg">${[["list", "リスト"], ["board", "ボード"], ["table", "表"]].map(([k, n]) => `<button type="button" data-sview="${k}" aria-pressed="${S.stageView === k}">${n}</button>`).join("")}</div></div><div class="scroll swipey" id="stagelist"></div>`;
-    const box = $("#stagelist");
-    if (S.slide?.key === "stage") box.classList.add(S.slide.dir > 0 ? "in-l" : "in-r");
-    if (S.stageView === "list" && S.stage === "today") { box.innerHTML = todayListHtml(loading); return; }
-    if (!items.length) { box.innerHTML = `<div class="empty">${loading ? "読みこみ中…" : S.stage === "today" ? "今日やることは全部終わりました ✨" : "ここには何もありません"}\n<small class="mute">左右にスワイプで隣の段へ</small></div>`; return; }
-    if (S.stageView === "board") { boardHtml(box, items); return; }
-    if (S.stageView === "table") { box.className = "tablewrap"; box.innerHTML = tableHtml(items); return; }
-    if (S.stage === "next") { box.insertAdjacentHTML("beforebegin", nextLensBar(items)); box.innerHTML = nextLensList(items); return; }
-    if (S.stage === "plan") { box.innerHTML = planListHtml(items); return; }
-    if (S.stage === "inbox") box.insertAdjacentHTML("beforebegin", `<button type="button" class="inboxbar" data-cact="triage:inbox"><span>📥 未整理 <b>${items.length}</b>件</span><small>仕分けで分ける ›</small></button>`);
-    box.innerHTML = items.map((t, i) => rowHtml(t, i, { check: !["done", "ref"].includes(S.stage) })).join("");
-  }
-
   // ================= AI =================
   function conclusionOf(raw) {
     const L = raw.split("\n");
@@ -380,8 +268,8 @@
       <p class="mute" style="font-size:11.5px;margin:0">ステータス「🤖 AI」で DB_タスク管理 に入ります。次の定時処理（${nextRun()}）で処理されます。</p></div>`;
   }
 
-  // ================= 仕分け：真ん中の丸いタスクを、まわりの行き先に振る =================
-  // 行き先は上から時計回りに6つ。押すか、丸をその方向へ引っぱって離す
+  // ================= 仕分け：カードを1枚ずつ、下の行き先に振る =================
+  // 行き先は6つ。押すか、カードを行き先まで引っぱって離す
   const PILES = {
     inbox: { name: "収集", c: "var(--s-inbox)", items: () => inStage("inbox").sort((a, b) => (a.created || a.edited || "").localeCompare(b.created || b.edited || "")), dests: ["today", "next", "ai", "ref", "some", "wait"] },
     judge: { name: "判定待ち", c: "var(--s-ai)", items: () => S.tasks.filter((t) => t.status === ST.ai && t.ai === "🔍✅").sort((a, b) => (a.edited || "").localeCompare(b.edited || "")), dests: ["today", "next", "again", "ref", "some", "wait"] },
@@ -399,36 +287,34 @@
     const P = PILES[S.pileKey];
     const items = P.items().sort((a, b) => skipped.has(a.id) - skipped.has(b.id)); const t = items[0];
     view.insertAdjacentHTML("beforeend", `<div class="chips">${Object.entries(PILES).map(([k, p]) => `<button type="button" class="chip" data-pile="${k}" aria-pressed="${S.pileKey === k}">${p.name}<span class="n">${p.items().length}</span></button>`).join("")}</div>
-      <div class="radial" id="radial">${t ? `<div class="ringwrap" id="ringwrap">
-        ${P.dests.map((k, i) => `<button type="button" class="dest" data-rdest="${k}" style="--a:${i * 60}deg;--c:${DEST[k].c}"><i>${DEST[k].ic}</i><span>${esc(DEST[k].label)}</span></button>`).join("")}
-        <div class="orb" id="orb" data-card="${t.id}" style="--c:${P.c}"><span class="otag">${t.tag ? esc(t.tag) : ""}${t.ai && t.status === ST.ai ? ` ${t.ai}` : ""}</span><b class="onm">${esc(t.name)}</b><span class="onx">${t.next ? `次の一歩：${esc(short(t.next, 28))}` : S.pileKey === "judge" ? (summaryOf(t)?.conc ? `⭐ ${esc(short(summaryOf(t).conc, 40))}` : "結論を読みこみ中…") : ""}</span><span class="ometa">${t.date ? esc(metaOf(t).tx) : `${ageOf(t)}日前から`}${t.weight ? `・${t.weight}` : ""}</span></div>
-      </div>
-      <div class="rfoot"><span class="rleft">のこり <b>${items.length}</b> 枚</span><button type="button" class="qc" data-sub="open">開いて見る</button><button type="button" class="qc" data-sub="skip">あとで ›</button></div>` : `<div class="empty">「${P.name}」の山は空です${S.pileKey === "inbox" ? "\n収集箱がからっぽ。いい状態です" : ""}</div>`}</div>`);
-    const orb = $("#orb"); if (orb) dragOrb(orb, P);
+      <div class="tri">${t ? `<div class="tricard" id="orb" data-card="${t.id}"><span class="otag">${esc([t.tag, t.ai && t.status === ST.ai ? t.ai : "", t.weight].filter(Boolean).join("・")) || "分類なし"}</span><b class="onm">${esc(t.name)}</b><span class="onx">${t.next ? `→ ${esc(short(t.next, 60))}` : S.pileKey === "judge" ? (summaryOf(t)?.conc ? esc(short(summaryOf(t).conc, 90)) : "結論を読みこみ中…") : ""}</span><span class="ometa">${t.date ? esc(metaOf(t).tx) : `${ageOf(t)}日前から`}</span></div>
+        <div class="dests" role="group" aria-label="行き先">${P.dests.map((k) => `<button type="button" class="dest" data-rdest="${k}" style="--c:${DEST[k].c}"><i></i><span>${esc(DEST[k].label)}</span></button>`).join("")}</div>
+        <div class="rfoot"><span class="rleft">のこり <b>${items.length}</b> 件</span><button type="button" class="btn" data-sub="open">開いて見る</button><button type="button" class="btn" data-sub="skip">あとで</button></div>` : `<div class="empty">「${P.name}」は空です${S.pileKey === "inbox" ? "\nぜんぶ仕分けできています" : ""}</div>`}</div>`);
+    const orb = $("#orb"); if (orb) dragOrb(orb);
     if (S.pileKey === "judge") prefetchBodies();
   }
-  // 行き先へ送る（丸がその方向へ飛んでから、次の1件が出る）
+  // 行き先へ送る（カードが行き先のボタンへ小さくなって入り、次の1件が出る）
   function sendTo(key) {
-    const orb = $("#orb"); if (!orb) return; const t = known.get(orb.dataset.card); if (!t) return;
-    const P = PILES[S.pileKey]; const i = P.dests.indexOf(key); const btn = $(`.dest[data-rdest="${key}"]`);
-    btn?.classList.add("hit"); buzz(12);
-    // 手帳のハンコ：カードに行き先の判を押してから、その方向へ送る
-    if (!reduce) { orb.style.transition = "none"; orb.style.transform = ""; orb.insertAdjacentHTML("beforeend", `<span class="ostamp" style="--c:${DEST[key].c}">${esc(DEST[key].label)}</span>`); }
-    if (i >= 0 && !reduce) setTimeout(() => { const a = (i * 60 - 90) * Math.PI / 180; orb.style.transition = "transform .3s ease-in, opacity .3s"; orb.style.transform = `translate(${Math.cos(a) * 180}px, ${Math.sin(a) * 180}px) rotate(${i % 2 ? 14 : -14}deg) scale(.35)`; orb.style.opacity = "0"; }, 260);
-    setTimeout(() => { if (key === "skip") { skipped.add(t.id); render(); toast(`「${short(t.name)}」はまだ置いておくね`); } else move(t, DEST[key].mv || key); }, reduce ? 0 : 560);
+    const orb = $("#orb"); if (!orb || orb.dataset.sent) return; const t = known.get(orb.dataset.card); if (!t) return;
+    orb.dataset.sent = "1";
+    const btn = $(`.dest[data-rdest="${key}"]`); btn?.classList.add("hit"); buzz(12);
+    if (btn && !reduce) {
+      const m = new DOMMatrix(getComputedStyle(orb).transform); const a = orb.getBoundingClientRect(), b = btn.getBoundingClientRect();
+      orb.style.transition = "transform .24s ease-in, opacity .24s"; orb.style.opacity = "0";
+      orb.style.transform = `translate(${m.e + b.x + b.width / 2 - a.x - a.width / 2}px, ${m.f + b.y + b.height / 2 - a.y - a.height / 2}px) scale(.2)`;
+    }
+    setTimeout(() => { if (key === "skip") { skipped.add(t.id); render(); toast(`「${short(t.name)}」はまだ置いておくね`); } else move(t, DEST[key].mv || key); }, reduce ? 0 : 240);
   }
-  // 丸を引っぱると、その方向の行き先が光る。離すとそこへ
-  function dragOrb(orb, P) {
+  // カードを行き先のボタンの上まで引っぱって離すと、そこへ。押すだけなら開く
+  function dragOrb(orb) {
     let x0, y0, on = false, cur = null;
-    const pick = (dx, dy) => { if (Math.hypot(dx, dy) < 40) return null; const deg = ((Math.atan2(dy, dx) * 180 / Math.PI) + 90 + 360 + 30) % 360; return P.dests[Math.floor(deg / 60)]; };
+    const pick = (x, y) => [...document.querySelectorAll(".dest")].find((b) => { const r = b.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; })?.dataset.rdest || null;
     const mark = (k) => { if (k === cur) return; cur = k; for (const b of document.querySelectorAll(".dest")) b.classList.toggle("near", b.dataset.rdest === k); if (k) buzz(6); };
-    orb.addEventListener("pointerdown", (e) => { if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; on = true; orb.setPointerCapture(e.pointerId); orb.style.transition = "none"; });
-    orb.addEventListener("pointermove", (e) => { if (!on) return; const dx = e.clientX - x0, dy = e.clientY - y0; const d = Math.hypot(dx, dy); const k = Math.min(1, 90 / Math.max(90, d)); orb.style.transform = `translate(${dx * k}px,${dy * k}px) scale(${1 - Math.min(.1, d / 900)})`; mark(pick(dx, dy)); });
-    const up = (e) => { if (!on) return; on = false; const dx = e.clientX - x0, dy = e.clientY - y0; const k = pick(dx, dy); mark(null);
-      if (k && Math.hypot(dx, dy) > 70) { sendTo(k); return; }
-      orb.style.transition = ""; orb.style.transform = "";
-      if (Math.hypot(dx, dy) < 6) openTask(orb.dataset.card); };
-    orb.addEventListener("pointerup", up); orb.addEventListener("pointercancel", () => { on = false; mark(null); orb.style.transition = ""; orb.style.transform = ""; });
+    const back = () => { on = false; mark(null); orb.classList.remove("drag"); orb.style.transition = ""; orb.style.transform = ""; };
+    orb.addEventListener("pointerdown", (e) => { if (e.button > 0 || orb.dataset.sent) return; x0 = e.clientX; y0 = e.clientY; on = true; orb.setPointerCapture(e.pointerId); orb.style.transition = "none"; const r = orb.getBoundingClientRect(); orb.style.transformOrigin = `${x0 - r.left}px ${y0 - r.top}px`; });
+    orb.addEventListener("pointermove", (e) => { if (!on) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.hypot(dx, dy) > 6) orb.classList.add("drag"); orb.style.transform = `translate(${dx}px,${dy}px) scale(${Math.max(.45, 1 - Math.hypot(dx, dy) / 300)})`; mark(pick(e.clientX, e.clientY)); });
+    orb.addEventListener("pointerup", (e) => { if (!on) return; const k = pick(e.clientX, e.clientY); const d = Math.hypot(e.clientX - x0, e.clientY - y0); if (k && d > 20) { on = false; mark(null); sendTo(k); return; } back(); if (d < 6) openTask(orb.dataset.card); });
+    orb.addEventListener("pointercancel", back);
   }
 
   // ================= 記録（診断・運用ログ・目標とプロジェクト） =================

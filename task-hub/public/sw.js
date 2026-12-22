@@ -1,5 +1,5 @@
 // オフラインでも開けるように：画面と部品は「取りに行って、だめなら保存してあるもの」。/api/ は保存しない
-const CACHE = "imadoko-v1";
+const CACHE = "imadoko-v68";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
