@@ -112,13 +112,29 @@
       <div class="adopt"><small>どこでやる？</small>${PLACES.map((p) => `<button type="button" class="ma pl" data-adopt="${t.id}|${p}">${plIc(p)}<i>${esc(plTx(p))}</i></button>`).join("")}<button type="button" class="ma" data-mact="some:${t.id}">保留</button></div></div></div></div>`;
   }
 
+  // 🆕 AIが作ったもの：書庫（📚）に入ったものも、確認するまではここ（今日の一番上）に出す。新しい順に5件、のこりはたたむ
+  const FRESH_SHOW = 5;
+  const isFresh = (t) => !!t.by && t.seen !== "__YES__" && t.status !== ST.done && t.waku !== AI_WAKU && !isKid(t) && !!t.created && jst(Date.parse(t.created)) >= FRESH_FROM;
+  const freshItems = () => S.fresh.filter(isFresh).sort((a, b) => (b.created || "").localeCompare(a.created || ""));
+  function freshRow(t) {
+    const open = t.status === ST.ref ? `data-reader="${t.id}"` : `data-open="${t.id}"`;
+    return `<div class="row fresh" style="--c:${STAGES[stageOf(t)]?.c || "var(--mute)"}"><span class="dot"></span><button type="button" class="main" ${open}><span class="nm">${esc(t.name)}</span><span class="sub">${esc([t.by, STAGES[stageOf(t)]?.name, t.tag, md(jst(Date.parse(t.created)))].filter(Boolean).join("・"))}</span></button><button type="button" class="qc" data-seen="${t.id}" aria-label="「${esc(t.name)}」を確認した">👀 見た</button></div>`;
+  }
+  function freshHtml() {
+    if (S.extraErr.fresh) return `<div class="ghint mute">🆕 AIが作ったものを読めなかった：${esc(S.extraErr.fresh)}</div>`;
+    const list = freshItems(); if (!list.length) return "";
+    const rest = list.slice(FRESH_SHOW);
+    return `<div class="freshbox">${secHead("🆕 AIが作ったもの", `${list.length}${S.freshMore ? "+" : ""}`)}${list.slice(0, FRESH_SHOW).map(freshRow).join("")}${rest.length ? `<details class="freshmore"${S.freshOpen ? " open" : ""}><summary>のこり ${rest.length}件</summary>${rest.map(freshRow).join("")}</details>` : ""}</div>`;
+  }
+  const setSeen = (t) => setProps(t, { [SEEN_PROP]: "__YES__" }, `「${short(t.name)}」を確認したよ${t.status === ST.ref ? "（書庫に残ってる）" : ""}`);
+
   // ⏭ 今日：いまいる場所を選ぶと、その場所でできるものだけが上に出る
   function meTodayHtml() {
     const all = meToday(); const aiPut = all.filter((t) => t.waku === AI_WAKU); const mine = all.filter((t) => t.waku !== AI_WAKU);
     const here = S.place ?? guessPlace();
     const by = new Map([...PLACES, ""].map((p) => [p, []]));
     for (const t of mine) by.get(PLACES.includes(t.waku) ? t.waku : "")?.push(t);
-    let html = `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
+    let html = freshHtml() + `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
     if (mine.length) html += `<button type="button" class="zentry" data-split=""><span>🪶 重いな…と思ったら「ひとつずつ」</span><small>1つ選んで小さく分け、目の前の一歩だけやる ›</small></button>`;
     if (aiPut.length) html += secHead("💡 AIが今日に入れた（場所を選ぶと採用）", aiPut.length, " aisec") + aiPut.map(aiCard).join("");
     const sec = (p, open = true) => { const ts = by.get(p); if (!ts.length) return ""; const name = p || "📍 場所なし"; return open ? `<div class="plsec">${secHead(name, ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>` : `<details class="plsec more"><summary>${esc(name)}<small>${ts.length}</small></summary>${ts.map((t) => meCard(t)).join("")}</details>`; };

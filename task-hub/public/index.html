@@ -226,6 +226,10 @@ button.row:hover, .row:hover { background: var(--sunk); }
 .adopt { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 0 4px; } .adopt small { display: none; } .adopt .ma { border: 1px solid var(--line); color: var(--ink); } .adopt .pl { display: inline-flex; align-items: center; gap: 4px; } .adopt i { font-style: normal; } .adopt .ma:not(.pl) { border-color: transparent; color: var(--mute); }
 .plsec + .plsec > .sech, .aisec2 + .aisec2 > .sech { border-top: 1px solid var(--line); }
 .sech.other { display: none; }
+/* 🆕 AIが作ったもの（今日の一番上） */
+.freshbox { margin: 10px 12px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; }
+.freshbox .row { min-height: 52px; } .freshbox .qc { flex: none; min-height: 40px; margin-right: 8px; }
+.freshmore > summary { min-height: 44px; padding: 11px 14px; font-size: 13.5px; color: var(--accent); cursor: pointer; }
 .rep { padding: 0 6px; border-radius: 5px; background: var(--sunk); font-size: 12px; } .repmore { border-bottom: 1px solid var(--line); } .repmore > summary { min-height: 40px; display: flex; align-items: center; padding: 0 14px 0 32px; font-size: 12.5px; color: var(--mute); }
 .mtable, .tablewrap { overflow: auto; } .tablewrap { flex: 1; min-height: 0; } .mtable table, table.grid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .mtable :is(th, td), .grid :is(th, td) { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } .mtable th, .grid th { position: sticky; top: 0; z-index: 1; background: var(--card); font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; }
@@ -473,10 +477,12 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     tasks: [], refs: [], projects: [], doneToday: [], diag: [], logs: [], goals: [], sugs: [], extraErr: {},
     page: {}, slide: null, error: null, loadedAt: null,
     dbs: [], dbSec: null, dbOpen: null, dbRows: [], dbSchema: null, dbQuery: "", dbErr: null, dbLoading: false, dbView: "table",
-    readList: [], readTag: "", readSeg: "list", saveSeg: "home", bought: [], saveCfg: { budget: 30000, until: "2027-03-31" }, news: null, newsDay: "", newsArea: "", newsHide: false, shopSeg: "list", shopHide: false, shopTarget: "", stockCat: "", stock: [], refillDone: {},
+    fresh: [], freshMore: false, readList: [], readTag: "", readSeg: "list", saveSeg: "home", bought: [], saveCfg: { budget: 30000, until: "2027-03-31" }, news: null, newsDay: "", newsArea: "", newsHide: false, shopSeg: "list", shopHide: false, shopTarget: "", stockCat: "", stock: [], refillDone: {},
     bodies: {}, // id → { raw, edited }（AIの番・あなたの番の要約用）
     undo: [],
   };
+  // 🆕 AIが作ったもの：「👀 確認した」を押すまで今日の一番上に出す。これより前に作られたものは出さない（12/28〜）
+  const SEEN_PROP = "👀 確認した"; const FRESH_FROM = "2026-12-21";
   const known = new Map(); // id → タスク（書き込みは読み込んだ行・開いたページだけ）
 
   // ================= 小道具 =================
@@ -617,6 +623,8 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
       refill: (list(r["補充対象"]) || []).map(idOf).filter(Boolean),
       parent: (list(r["親タスク"]) || []).map(idOf).filter(Boolean),
       read: r["📖 すぐ読む"] === "__YES__" || r["📖 すぐ読む"] === true ? "__YES__" : "__NO__",
+      seen: r["👀 確認した"] === "__YES__" || r["👀 確認した"] === true ? "__YES__" : "__NO__",
+      by: r["調べた担当"] || (list(r["使った言語モデル"]) || []).at(-1) || "",
       goals: (list(r["関連目標"]) || []).map(idOf).filter(Boolean),
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
       why: text(r["💡 AI提案"]), go: r["🚀 実装GO"] === "__YES__" || r["🚀 実装GO"] === true ? "__YES__" : "__NO__", kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
@@ -643,7 +651,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
   const aiItems = () => S.tasks.filter((t) => t.status === ST.ai && t.ai && AI_TURN[t.ai]);
   const myTurn = () => aiItems().filter((t) => AI_TURN[t.ai] === "me" && t.status !== ST.ref);
   const aiTurn = () => aiItems().filter((t) => AI_TURN[t.ai] === "ai");
-  const saveSnap = () => store.set("snap", { at: S.loadedAt, tasks: S.tasks, refs: S.refs, projects: S.projects, doneToday: S.doneToday, diag: S.diag, journal: S.journal, logs: S.logs, goals: S.goals, stock: S.stock, refillDone: S.refillDone, readList: S.readList });
+  const saveSnap = () => store.set("snap", { at: S.loadedAt, tasks: S.tasks, refs: S.refs, projects: S.projects, doneToday: S.doneToday, diag: S.diag, journal: S.journal, logs: S.logs, goals: S.goals, stock: S.stock, refillDone: S.refillDone, readList: S.readList, fresh: S.fresh });
 
   // 在庫（DB_Daily）の1行。切れる予定日は Notion の計算式が読めればそれ、読めなければ同じ考え方で計算する
   const dateOf = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
@@ -676,6 +684,9 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     // すぐ読む（書庫のうち印を付けたもの）
     jobs.push(rows(DS.task, { filters: [{ type: "property", property: "📖 すぐ読む", propertyType: "checkbox", operator: "checkbox_is", value: { type: "exact", value: true } }], sort: sortEdited, limit: 100 }).catch((err) => ({ results: [], more: false, err })));
     jobs.push(rows(DS.proj, { limit: 100 }));
+    // 🆕 AIが作ったもの（まだ確認していない）。Notion の ME のビューと同じ条件
+    const pf = (property, propertyType, operator, value) => ({ type: "property", property, propertyType, operator, ...(value === undefined ? {} : { value: { type: "exact", value } }) });
+    jobs.push(rows(DS.task, { filters: [{ type: "group", operator: "or", filters: [pf("調べた担当", "select", "is_not_empty"), pf("使った言語モデル", "multi_select", "is_not_empty")] }, pf(SEEN_PROP, "checkbox", "checkbox_is", false), pf("作成日時", "created_time", "date_is_on_or_after", FRESH_FROM), pf("親タスク", "relation", "is_empty"), pf("ステータス", "status", "status_is_not", ST.done), pf("枠", "select", "enum_is_not", "💡 AI提案")], sort: sortEdited, limit: 100 }).catch((err) => ({ results: [], more: false, err })));
     const out = await Promise.all(jobs);
     known.clear();
     const n = OPEN_STATUSES.length;
@@ -690,6 +701,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
       id: idOf(r.url), url: r.url, name: text(r["名前"]) || "（無題）", status: r["ステータス"] || "", step: text(r["次の一歩"]), now: text(r["今の状態"]),
       total: (list(r["タスク"]) || []).length, edited: r["最終更新"] || null,
     }));
+    const fr = out[n + 4]; S.fresh = fr.results.map((r) => known.get(idOf(r.url)) || toTask(r)); S.freshMore = fr.more; const freshErr = fr.err ? errText(fr.err) : "";
     // 診断・運用ログ・目標・在庫は、読めなくてもタスクの画面は出す
     const [diag, logs, goals, stock, apps, refills, bought, cfg, sugs, jour, fixes, focusAll] = await Promise.allSettled([
       rows(DS.diag, { sort: [{ property: "回", direction: "descending" }], limit: 20 }),
@@ -718,7 +730,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     if (S.mode === "demo") { /* 見本はそのまま */ } else if (fixes.status === "fulfilled") { S.fixes = fixes.value.results.map(toFix); S.fixAt = Date.now(); S.fixErr = ""; } else S.fixErr = errText(fixes.reason);
     if (jour.status === "fulfilled") S.journal = jour.value.results.map((r) => ({ url: r.url, id: idOf(r.url), name: text(r["名前"]), date: r["date:日付:start"] || "", done: Number(r["終わったタスク数"]) || 0, ai: Number(r["AIとのやりとり数"]) || 0, note: text(r["ひとこと"]) })); else S.journalErr = errText(jour.reason);
 
-    S.extraErr = {};
+    S.extraErr = freshErr ? { fresh: freshErr } : {};
     if (diag.status === "fulfilled") S.diag = diag.value.results.map((r) => ({
       url: r.url, id: idOf(r.url), name: text(r["名前"]), no: Number(r["回"]) || 0, rate: Number(r["今日やる完了率"]) || 0, done: Number(r["完了件数"]) || 0, inflow: Number(r["流入件数"]) || 0,
       verdict: text(r["判定"]), next: text(r["次の一手"]), from: r["date:期間:start"] || "", to: r["date:期間:end"] || "",
@@ -1374,7 +1386,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     muse: { label: "Museに頼む（🤖）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🤖 Museへ" }) },
     thorough: { label: "AIに徹底調査（🔬）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🔬" }) },
   };
-  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
+  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "👀 確認した": "seen", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
   function propsBefore(t, props) {
     const out = {};
     for (const k of Object.keys(props)) { if (k === "date:実行日:is_datetime") continue; const f = FIELD[k]; if (f) out[k] = t[f] ?? null; }
@@ -1407,8 +1419,8 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     catch (err) { applyLocal(t, before); refresh(); setSync("err"); toast(`ごめん、変えられなかった：${errText(err)}`); return false; }
   }
   // タスクを消す（Notion のゴミ箱へ。「取り消す」で戻せる）。画面からは先に消し、失敗したら戻す
-  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList, S.doneList || []]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
-  function putBack(t) { known.set(t.id, t); applyLocal(t, {}); if (isRead?.(t) && !S.readList.includes(t)) S.readList.unshift(t); }
+  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList, S.fresh, S.doneList || []]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
+  function putBack(t) { known.set(t.id, t); applyLocal(t, {}); if (isRead?.(t) && !S.readList.includes(t)) S.readList.unshift(t); if (t.by && !S.fresh.includes(t)) S.fresh.unshift(t); }
   async function deleteTask(t) {
     if (PG?.task === t) await closePage(); else closeModal();
     dropLocal(t); refresh();
@@ -1924,13 +1936,29 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
       <div class="adopt"><small>どこでやる？</small>${PLACES.map((p) => `<button type="button" class="ma pl" data-adopt="${t.id}|${p}">${plIc(p)}<i>${esc(plTx(p))}</i></button>`).join("")}<button type="button" class="ma" data-mact="some:${t.id}">保留</button></div></div></div></div>`;
   }
 
+  // 🆕 AIが作ったもの：書庫（📚）に入ったものも、確認するまではここ（今日の一番上）に出す。新しい順に5件、のこりはたたむ
+  const FRESH_SHOW = 5;
+  const isFresh = (t) => !!t.by && t.seen !== "__YES__" && t.status !== ST.done && t.waku !== AI_WAKU && !isKid(t) && !!t.created && jst(Date.parse(t.created)) >= FRESH_FROM;
+  const freshItems = () => S.fresh.filter(isFresh).sort((a, b) => (b.created || "").localeCompare(a.created || ""));
+  function freshRow(t) {
+    const open = t.status === ST.ref ? `data-reader="${t.id}"` : `data-open="${t.id}"`;
+    return `<div class="row fresh" style="--c:${STAGES[stageOf(t)]?.c || "var(--mute)"}"><span class="dot"></span><button type="button" class="main" ${open}><span class="nm">${esc(t.name)}</span><span class="sub">${esc([t.by, STAGES[stageOf(t)]?.name, t.tag, md(jst(Date.parse(t.created)))].filter(Boolean).join("・"))}</span></button><button type="button" class="qc" data-seen="${t.id}" aria-label="「${esc(t.name)}」を確認した">👀 見た</button></div>`;
+  }
+  function freshHtml() {
+    if (S.extraErr.fresh) return `<div class="ghint mute">🆕 AIが作ったものを読めなかった：${esc(S.extraErr.fresh)}</div>`;
+    const list = freshItems(); if (!list.length) return "";
+    const rest = list.slice(FRESH_SHOW);
+    return `<div class="freshbox">${secHead("🆕 AIが作ったもの", `${list.length}${S.freshMore ? "+" : ""}`)}${list.slice(0, FRESH_SHOW).map(freshRow).join("")}${rest.length ? `<details class="freshmore"${S.freshOpen ? " open" : ""}><summary>のこり ${rest.length}件</summary>${rest.map(freshRow).join("")}</details>` : ""}</div>`;
+  }
+  const setSeen = (t) => setProps(t, { [SEEN_PROP]: "__YES__" }, `「${short(t.name)}」を確認したよ${t.status === ST.ref ? "（書庫に残ってる）" : ""}`);
+
   // ⏭ 今日：いまいる場所を選ぶと、その場所でできるものだけが上に出る
   function meTodayHtml() {
     const all = meToday(); const aiPut = all.filter((t) => t.waku === AI_WAKU); const mine = all.filter((t) => t.waku !== AI_WAKU);
     const here = S.place ?? guessPlace();
     const by = new Map([...PLACES, ""].map((p) => [p, []]));
     for (const t of mine) by.get(PLACES.includes(t.waku) ? t.waku : "")?.push(t);
-    let html = `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
+    let html = freshHtml() + `<div class="placewrap"><small>いまどこ？　場所を選ぶと、そこでできることだけが上に出る</small><div class="placebar" role="group" aria-label="いまどこ？">${["", ...PLACES].map((p) => `<button type="button" class="pl" data-place="${p}" aria-pressed="${here === p}">${p ? plIc(p) : "🗂"}<i>${p ? esc(plTx(p)) : "ぜんぶ"}</i><b>${p ? by.get(p).length : mine.length}</b></button>`).join("")}</div></div>`;
     if (mine.length) html += `<button type="button" class="zentry" data-split=""><span>🪶 重いな…と思ったら「ひとつずつ」</span><small>1つ選んで小さく分け、目の前の一歩だけやる ›</small></button>`;
     if (aiPut.length) html += secHead("💡 AIが今日に入れた（場所を選ぶと採用）", aiPut.length, " aisec") + aiPut.map(aiCard).join("");
     const sec = (p, open = true) => { const ts = by.get(p); if (!ts.length) return ""; const name = p || "📍 場所なし"; return open ? `<div class="plsec">${secHead(name, ts.length, " pl")}${ts.map((t) => meCard(t)).join("")}</div>` : `<details class="plsec more"><summary>${esc(name)}<small>${ts.length}</small></summary>${ts.map((t) => meCard(t)).join("")}</details>`; };
@@ -2816,7 +2844,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     const list = readItems(); const i = list.indexOf(t); const next = i >= 0 ? list[i + 1] : null;
     el.innerHTML = `<div class="pbar"><button type="button" class="iconbtn" data-close="1" aria-label="戻る">‹</button><span class="crumb">読む${i >= 0 ? `　${i + 1} / ${list.length}` : ""}</span><button type="button" class="pbtn" data-open="${t.id}">編集</button><a href="${esc(t.url)}" target="_blank" rel="noopener">Notionで開く</a></div>
       <div class="pscroll reader" id="pscroll"><div class="pinner"><h1 class="rdtitle">${esc(t.name)}</h1><div class="rdmeta">${t.tag ? `<i>${esc(t.tag)}</i>` : ""}<span class="mute">書庫 ${ageOf(t)}日</span>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">🔗 元のページ</a>` : ""}</div><div id="edbox"><div class="mute" style="padding:8px 0">読みこみ中…</div></div></div></div>
-      <div class="rdbar">${bmHtml(t)}<button type="button" class="btn ok" data-readdone="${t.id}" style="flex:1">✓ 読んだ${next ? "・次へ" : ""}</button>${next ? `<button type="button" class="btn" data-reader="${next.id}">次へ ›</button>` : ""}</div>`;
+      <div class="rdbar">${bmHtml(t)}${isFresh(t) ? `<button type="button" class="btn" data-seen="${t.id}">👀 見た</button>` : ""}<button type="button" class="btn ok" data-readdone="${t.id}" style="flex:1">✓ 読んだ${next ? "・次へ" : ""}</button>${next ? `<button type="button" class="btn" data-reader="${next.id}">次へ ›</button>` : ""}</div>`;
     fetchBody(t.id).then((raw) => { if (PG !== P) return; P.raw = raw; S.bodies[t.id] = summarize(t, raw); mountEditor($("#edbox"), raw, { pageId: t.id, readOnly: true }); $("#pscroll").scrollTop = 0; })
       .catch((err) => { if (PG === P) $("#edbox").innerHTML = `<div class="empty">${esc(errText(err))}</div>`; });
   }
@@ -4181,6 +4209,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     if (d.reader) { openReader(d.reader); return; }
     if (d.readdone) { const t = known.get(d.readdone); if (!t) return; if (el.closest(".rdbar")) readDoneAndNext(t); else setRead(t, false); return; }
     if (d.readtoggle) { const t = known.get(d.readtoggle); if (!t) return; const on = !isRead(t); el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); el.innerHTML = BM_SVG(on); setRead(t, on); return; }
+    if (d.seen) { const t = known.get(d.seen); if (!t) return; buzz(); if (el.closest(".rdbar")) el.remove(); setSeen(t); return; }
     if (d.readtag !== undefined && el.classList.contains("chip")) { S.readTag = d.readtag; render(); return; }
     if (d.skind) { SQ.kind = d.skind; for (const b of document.querySelectorAll("[data-skind]")) b.setAttribute("aria-pressed", String(b === el)); drawSearch(); return; }
     if (d.cact) { conciergeAct(d.cact); return; }
@@ -4243,7 +4272,7 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
   })();
 
   // 🗺 ぜんぶ：開いた引き出しを覚える
-  document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
+  document.addEventListener("toggle", (e) => { const d = e.target; if (d.matches?.("details.freshmore")) { S.freshOpen = d.open; return; } if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
 
   // ================= 階層をスワイプで行き来する =================
   // ページ・DBの中：右へスワイプで1つ戻る／下のタブバー：左右で隣のタブ
@@ -4334,6 +4363,8 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
     S.refs.push(mk("ビルトイン食洗機の比較（45cm）", ST.ref, { ai: "🔍✅", tag: "HOME", age: 12, url: "https://example.com" }));
     for (const t of S.refs.slice(0, 2).concat(S.refs.at(-1))) t.read = "__YES__";
     S.readList = S.refs.filter((t) => t.read === "__YES__");
+    S.fresh = [...S.refs, ...S.tasks.filter((t) => t.status === ST.next && t.waku !== AI_WAKU).slice(0, 3)];
+    S.fresh.forEach((t, i) => { t.by = i % 2 ? "🤖 Muse" : "🧠 Claude"; t.seen = "__NO__"; t.created = new Date(Date.now() - i * 3600e3).toISOString(); });
     S.projects = [
       { id: P1, url: "https://www.notion.so/" + P1, name: "（例）書斎を仕上げる", status: "🔥 進行中", step: "デスク天板から画面上端までの高さを測る", now: "", total: 6 },
       { id: P2, url: "https://www.notion.so/" + P2, name: "（例）外構を整える", status: "🔥 進行中", step: "郵便受けの対策を決める", now: "", total: 9 },
@@ -4379,9 +4410,10 @@ body:not([data-tab="triage"]):not([data-tab="log"]) #toast { max-width: min(440p
   S.bodies = store.get("sums") || {};
   const snap = store.get("snap");
   if (snap?.tasks?.length) {
-    Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], loadedAt: snap.at });
+    Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], fresh: snap.fresh || [], loadedAt: snap.at });
     for (const t of [...S.tasks, ...S.refs, ...S.doneToday]) known.set(t.id, t);
     S.readList = S.readList.map((t) => known.get(t.id) || (known.set(t.id, t), t));
+    S.fresh = S.fresh.map((t) => known.get(t.id) || (known.set(t.id, t), t));
     if (jst(snap.at) !== TODAY()) S.doneToday = [];
   }
   try { const h = location.hash.slice(1); if (["today", "flow", "save", "ai", "read", "triage", "shop", "news", "log", "db"].includes(h)) S.tab = h === "flow" ? "today" : h; } catch { /* なし */ }

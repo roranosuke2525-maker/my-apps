@@ -111,7 +111,7 @@
     const list = readItems(); const i = list.indexOf(t); const next = i >= 0 ? list[i + 1] : null;
     el.innerHTML = `<div class="pbar"><button type="button" class="iconbtn" data-close="1" aria-label="戻る">‹</button><span class="crumb">読む${i >= 0 ? `　${i + 1} / ${list.length}` : ""}</span><button type="button" class="pbtn" data-open="${t.id}">編集</button><a href="${esc(t.url)}" target="_blank" rel="noopener">Notionで開く</a></div>
       <div class="pscroll reader" id="pscroll"><div class="pinner"><h1 class="rdtitle">${esc(t.name)}</h1><div class="rdmeta">${t.tag ? `<i>${esc(t.tag)}</i>` : ""}<span class="mute">書庫 ${ageOf(t)}日</span>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">🔗 元のページ</a>` : ""}</div><div id="edbox"><div class="mute" style="padding:8px 0">読みこみ中…</div></div></div></div>
-      <div class="rdbar">${bmHtml(t)}<button type="button" class="btn ok" data-readdone="${t.id}" style="flex:1">✓ 読んだ${next ? "・次へ" : ""}</button>${next ? `<button type="button" class="btn" data-reader="${next.id}">次へ ›</button>` : ""}</div>`;
+      <div class="rdbar">${bmHtml(t)}${isFresh(t) ? `<button type="button" class="btn" data-seen="${t.id}">👀 見た</button>` : ""}<button type="button" class="btn ok" data-readdone="${t.id}" style="flex:1">✓ 読んだ${next ? "・次へ" : ""}</button>${next ? `<button type="button" class="btn" data-reader="${next.id}">次へ ›</button>` : ""}</div>`;
     fetchBody(t.id).then((raw) => { if (PG !== P) return; P.raw = raw; S.bodies[t.id] = summarize(t, raw); mountEditor($("#edbox"), raw, { pageId: t.id, readOnly: true }); $("#pscroll").scrollTop = 0; })
       .catch((err) => { if (PG === P) $("#edbox").innerHTML = `<div class="empty">${esc(errText(err))}</div>`; });
   }

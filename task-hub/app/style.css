@@ -213,6 +213,10 @@ button.row:hover, .row:hover { background: var(--sunk); }
 .adopt { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 0 4px; } .adopt small { display: none; } .adopt .ma { border: 1px solid var(--line); color: var(--ink); } .adopt .pl { display: inline-flex; align-items: center; gap: 4px; } .adopt i { font-style: normal; } .adopt .ma:not(.pl) { border-color: transparent; color: var(--mute); }
 .plsec + .plsec > .sech, .aisec2 + .aisec2 > .sech { border-top: 1px solid var(--line); }
 .sech.other { display: none; }
+/* 🆕 AIが作ったもの（今日の一番上） */
+.freshbox { margin: 10px 12px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; }
+.freshbox .row { min-height: 52px; } .freshbox .qc { flex: none; min-height: 40px; margin-right: 8px; }
+.freshmore > summary { min-height: 44px; padding: 11px 14px; font-size: 13.5px; color: var(--accent); cursor: pointer; }
 .rep { padding: 0 6px; border-radius: 5px; background: var(--sunk); font-size: 12px; } .repmore { border-bottom: 1px solid var(--line); } .repmore > summary { min-height: 40px; display: flex; align-items: center; padding: 0 14px 0 32px; font-size: 12.5px; color: var(--mute); }
 .mtable, .tablewrap { overflow: auto; } .tablewrap { flex: 1; min-height: 0; } .mtable table, table.grid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .mtable :is(th, td), .grid :is(th, td) { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } .mtable th, .grid th { position: sticky; top: 0; z-index: 1; background: var(--card); font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; }

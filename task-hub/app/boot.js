@@ -122,6 +122,7 @@
     if (d.reader) { openReader(d.reader); return; }
     if (d.readdone) { const t = known.get(d.readdone); if (!t) return; if (el.closest(".rdbar")) readDoneAndNext(t); else setRead(t, false); return; }
     if (d.readtoggle) { const t = known.get(d.readtoggle); if (!t) return; const on = !isRead(t); el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); el.innerHTML = BM_SVG(on); setRead(t, on); return; }
+    if (d.seen) { const t = known.get(d.seen); if (!t) return; buzz(); if (el.closest(".rdbar")) el.remove(); setSeen(t); return; }
     if (d.readtag !== undefined && el.classList.contains("chip")) { S.readTag = d.readtag; render(); return; }
     if (d.skind) { SQ.kind = d.skind; for (const b of document.querySelectorAll("[data-skind]")) b.setAttribute("aria-pressed", String(b === el)); drawSearch(); return; }
     if (d.cact) { conciergeAct(d.cact); return; }
@@ -184,7 +185,7 @@
   })();
 
   // 🗺 ぜんぶ：開いた引き出しを覚える
-  document.addEventListener("toggle", (e) => { const d = e.target; if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
+  document.addEventListener("toggle", (e) => { const d = e.target; if (d.matches?.("details.freshmore")) { S.freshOpen = d.open; return; } if (!d.matches?.("details.stsec")) return; const open = new Set(store.get("allopen") || [ST.doing, ST.inbox]); if (d.open) open.add(d.dataset.st); else open.delete(d.dataset.st); store.set("allopen", [...open]); }, true);
 
   // ================= 階層をスワイプで行き来する =================
   // ページ・DBの中：右へスワイプで1つ戻る／下のタブバー：左右で隣のタブ
@@ -275,6 +276,8 @@
     S.refs.push(mk("ビルトイン食洗機の比較（45cm）", ST.ref, { ai: "🔍✅", tag: "HOME", age: 12, url: "https://example.com" }));
     for (const t of S.refs.slice(0, 2).concat(S.refs.at(-1))) t.read = "__YES__";
     S.readList = S.refs.filter((t) => t.read === "__YES__");
+    S.fresh = [...S.refs, ...S.tasks.filter((t) => t.status === ST.next && t.waku !== AI_WAKU).slice(0, 3)];
+    S.fresh.forEach((t, i) => { t.by = i % 2 ? "🤖 Muse" : "🧠 Claude"; t.seen = "__NO__"; t.created = new Date(Date.now() - i * 3600e3).toISOString(); });
     S.projects = [
       { id: P1, url: "https://www.notion.so/" + P1, name: "（例）書斎を仕上げる", status: "🔥 進行中", step: "デスク天板から画面上端までの高さを測る", now: "", total: 6 },
       { id: P2, url: "https://www.notion.so/" + P2, name: "（例）外構を整える", status: "🔥 進行中", step: "郵便受けの対策を決める", now: "", total: 9 },
@@ -320,9 +323,10 @@
   S.bodies = store.get("sums") || {};
   const snap = store.get("snap");
   if (snap?.tasks?.length) {
-    Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], loadedAt: snap.at });
+    Object.assign(S, { tasks: snap.tasks, refs: snap.refs || [], projects: snap.projects || [], doneToday: Array.isArray(snap.doneToday) ? snap.doneToday : [], diag: snap.diag || [], journal: snap.journal || [], logs: snap.logs || [], goals: snap.goals || [], stock: snap.stock || [], refillDone: snap.refillDone || {}, readList: snap.readList || [], fresh: snap.fresh || [], loadedAt: snap.at });
     for (const t of [...S.tasks, ...S.refs, ...S.doneToday]) known.set(t.id, t);
     S.readList = S.readList.map((t) => known.get(t.id) || (known.set(t.id, t), t));
+    S.fresh = S.fresh.map((t) => known.get(t.id) || (known.set(t.id, t), t));
     if (jst(snap.at) !== TODAY()) S.doneToday = [];
   }
   try { const h = location.hash.slice(1); if (["today", "flow", "save", "ai", "read", "triage", "shop", "news", "log", "db"].includes(h)) S.tab = h === "flow" ? "today" : h; } catch { /* なし */ }

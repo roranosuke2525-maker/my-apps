@@ -136,6 +136,8 @@
       refill: (list(r["補充対象"]) || []).map(idOf).filter(Boolean),
       parent: (list(r["親タスク"]) || []).map(idOf).filter(Boolean),
       read: r["📖 すぐ読む"] === "__YES__" || r["📖 すぐ読む"] === true ? "__YES__" : "__NO__",
+      seen: r["👀 確認した"] === "__YES__" || r["👀 確認した"] === true ? "__YES__" : "__NO__",
+      by: r["調べた担当"] || (list(r["使った言語モデル"]) || []).at(-1) || "",
       goals: (list(r["関連目標"]) || []).map(idOf).filter(Boolean),
       focus: r["⭐ 重点"] === "__YES__" || r["⭐ 重点"] === true ? "__YES__" : "__NO__", hl: r["date:🎯 ハイライト:start"] ? String(r["date:🎯 ハイライト:start"]).slice(0, 10) : null,
       why: text(r["💡 AI提案"]), go: r["🚀 実装GO"] === "__YES__" || r["🚀 実装GO"] === true ? "__YES__" : "__NO__", kind: r["買い物の区分"] || null, price: r["価格"] == null || r["価格"] === "" ? null : Number(r["価格"]),
@@ -162,7 +164,7 @@
   const aiItems = () => S.tasks.filter((t) => t.status === ST.ai && t.ai && AI_TURN[t.ai]);
   const myTurn = () => aiItems().filter((t) => AI_TURN[t.ai] === "me" && t.status !== ST.ref);
   const aiTurn = () => aiItems().filter((t) => AI_TURN[t.ai] === "ai");
-  const saveSnap = () => store.set("snap", { at: S.loadedAt, tasks: S.tasks, refs: S.refs, projects: S.projects, doneToday: S.doneToday, diag: S.diag, journal: S.journal, logs: S.logs, goals: S.goals, stock: S.stock, refillDone: S.refillDone, readList: S.readList });
+  const saveSnap = () => store.set("snap", { at: S.loadedAt, tasks: S.tasks, refs: S.refs, projects: S.projects, doneToday: S.doneToday, diag: S.diag, journal: S.journal, logs: S.logs, goals: S.goals, stock: S.stock, refillDone: S.refillDone, readList: S.readList, fresh: S.fresh });
 
   // 在庫（DB_Daily）の1行。切れる予定日は Notion の計算式が読めればそれ、読めなければ同じ考え方で計算する
   const dateOf = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
@@ -195,6 +197,9 @@
     // すぐ読む（書庫のうち印を付けたもの）
     jobs.push(rows(DS.task, { filters: [{ type: "property", property: "📖 すぐ読む", propertyType: "checkbox", operator: "checkbox_is", value: { type: "exact", value: true } }], sort: sortEdited, limit: 100 }).catch((err) => ({ results: [], more: false, err })));
     jobs.push(rows(DS.proj, { limit: 100 }));
+    // 🆕 AIが作ったもの（まだ確認していない）。Notion の ME のビューと同じ条件
+    const pf = (property, propertyType, operator, value) => ({ type: "property", property, propertyType, operator, ...(value === undefined ? {} : { value: { type: "exact", value } }) });
+    jobs.push(rows(DS.task, { filters: [{ type: "group", operator: "or", filters: [pf("調べた担当", "select", "is_not_empty"), pf("使った言語モデル", "multi_select", "is_not_empty")] }, pf(SEEN_PROP, "checkbox", "checkbox_is", false), pf("作成日時", "created_time", "date_is_on_or_after", FRESH_FROM), pf("親タスク", "relation", "is_empty"), pf("ステータス", "status", "status_is_not", ST.done), pf("枠", "select", "enum_is_not", "💡 AI提案")], sort: sortEdited, limit: 100 }).catch((err) => ({ results: [], more: false, err })));
     const out = await Promise.all(jobs);
     known.clear();
     const n = OPEN_STATUSES.length;
@@ -209,6 +214,7 @@
       id: idOf(r.url), url: r.url, name: text(r["名前"]) || "（無題）", status: r["ステータス"] || "", step: text(r["次の一歩"]), now: text(r["今の状態"]),
       total: (list(r["タスク"]) || []).length, edited: r["最終更新"] || null,
     }));
+    const fr = out[n + 4]; S.fresh = fr.results.map((r) => known.get(idOf(r.url)) || toTask(r)); S.freshMore = fr.more; const freshErr = fr.err ? errText(fr.err) : "";
     // 診断・運用ログ・目標・在庫は、読めなくてもタスクの画面は出す
     const [diag, logs, goals, stock, apps, refills, bought, cfg, sugs, jour, fixes, focusAll] = await Promise.allSettled([
       rows(DS.diag, { sort: [{ property: "回", direction: "descending" }], limit: 20 }),
@@ -237,7 +243,7 @@
     if (S.mode === "demo") { /* 見本はそのまま */ } else if (fixes.status === "fulfilled") { S.fixes = fixes.value.results.map(toFix); S.fixAt = Date.now(); S.fixErr = ""; } else S.fixErr = errText(fixes.reason);
     if (jour.status === "fulfilled") S.journal = jour.value.results.map((r) => ({ url: r.url, id: idOf(r.url), name: text(r["名前"]), date: r["date:日付:start"] || "", done: Number(r["終わったタスク数"]) || 0, ai: Number(r["AIとのやりとり数"]) || 0, note: text(r["ひとこと"]) })); else S.journalErr = errText(jour.reason);
 
-    S.extraErr = {};
+    S.extraErr = freshErr ? { fresh: freshErr } : {};
     if (diag.status === "fulfilled") S.diag = diag.value.results.map((r) => ({
       url: r.url, id: idOf(r.url), name: text(r["名前"]), no: Number(r["回"]) || 0, rate: Number(r["今日やる完了率"]) || 0, done: Number(r["完了件数"]) || 0, inflow: Number(r["流入件数"]) || 0,
       verdict: text(r["判定"]), next: text(r["次の一手"]), from: r["date:期間:start"] || "", to: r["date:期間:end"] || "",
