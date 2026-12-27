@@ -64,9 +64,11 @@
     tasks: [], refs: [], projects: [], doneToday: [], diag: [], logs: [], goals: [], sugs: [], extraErr: {},
     page: {}, slide: null, error: null, loadedAt: null,
     dbs: [], dbSec: null, dbOpen: null, dbRows: [], dbSchema: null, dbQuery: "", dbErr: null, dbLoading: false, dbView: "table",
-    readList: [], readTag: "", readSeg: "list", saveSeg: "home", bought: [], saveCfg: { budget: 30000, until: "2027-03-31" }, news: null, newsDay: "", newsArea: "", newsHide: false, shopSeg: "list", shopHide: false, shopTarget: "", stockCat: "", stock: [], refillDone: {},
+    fresh: [], freshMore: false, readList: [], readTag: "", readSeg: "list", saveSeg: "home", bought: [], saveCfg: { budget: 30000, until: "2027-03-31" }, news: null, newsDay: "", newsArea: "", newsHide: false, shopSeg: "list", shopHide: false, shopTarget: "", stockCat: "", stock: [], refillDone: {},
     bodies: {}, // id → { raw, edited }（AIの番・あなたの番の要約用）
     undo: [],
   };
+  // 🆕 AIが作ったもの：「👀 確認した」を押すまで今日の一番上に出す。これより前に作られたものは出さない（12/28〜）
+  const SEEN_PROP = "👀 確認した"; const FRESH_FROM = "2026-12-21";
   const known = new Map(); // id → タスク（書き込みは読み込んだ行・開いたページだけ）
 

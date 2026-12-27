@@ -231,3 +231,16 @@ test("🛠 改善：which=fix は FIX_ROUTINE_ID / TOKEN を起動し、決ま�
     assert.equal(none.status, 500); assert.match((await none.json()).error, /見回り/);
   } finally { s.done(); }
 });
+
+test("🆕 AIが作ったもの：絞り込みが Notion API の形（入れ子2段まで）になる", () => {
+  const p = (property, propertyType, operator, value) => ({ type: "property", property, propertyType, operator, ...(value === undefined ? {} : { value: { type: "exact", value } }) });
+  const f = toFilter({ type: "group", operator: "and", filters: [
+    { type: "group", operator: "or", filters: [p("調べた担当", "select", "is_not_empty"), p("使った言語モデル", "multi_select", "is_not_empty")] },
+    p("👀 確認した", "checkbox", "checkbox_is", false), p("作成日時", "created_time", "date_is_on_or_after", "2026-12-21"), p("ステータス", "status", "status_is_not", "✅ DONE"), p("枠", "select", "enum_is_not", "💡 AI提案"),
+  ] });
+  assert.deepEqual(f, { and: [
+    { or: [{ property: "調べた担当", select: { is_not_empty: true } }, { property: "使った言語モデル", multi_select: { is_not_empty: true } }] },
+    { property: "👀 確認した", checkbox: { equals: false } }, { timestamp: "created_time", created_time: { on_or_after: "2026-12-21T00:00:00+09:00" } },
+    { property: "ステータス", status: { does_not_equal: "✅ DONE" } }, { property: "枠", select: { does_not_equal: "💡 AI提案" } },
+  ] });
+});

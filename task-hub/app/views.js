@@ -13,7 +13,7 @@
     muse: { label: "Museに頼む（🤖）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🤖 Museへ" }) },
     thorough: { label: "AIに徹底調査（🔬）", props: () => ({ "ステータス": ST.ai, "AIアクション": "🔬" }) },
   };
-  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
+  const FIELD = { "🚀 実装GO": "go", "買い物の区分": "kind", "価格": "price", "📖 すぐ読む": "read", "👀 確認した": "seen", "ステータス": "status", "AIアクション": "ai", "date:実行日:start": "date", NEXT: "next", "枠": "waku", "重さ": "weight", "分類タグ": "tag", "名前": "name", "⭐ 重点": "focus", "date:🎯 ハイライト:start": "hl" };
   function propsBefore(t, props) {
     const out = {};
     for (const k of Object.keys(props)) { if (k === "date:実行日:is_datetime") continue; const f = FIELD[k]; if (f) out[k] = t[f] ?? null; }
@@ -46,8 +46,8 @@
     catch (err) { applyLocal(t, before); refresh(); setSync("err"); toast(`ごめん、変えられなかった：${errText(err)}`); return false; }
   }
   // タスクを消す（Notion のゴミ箱へ。「取り消す」で戻せる）。画面からは先に消し、失敗したら戻す
-  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList, S.doneList || []]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
-  function putBack(t) { known.set(t.id, t); applyLocal(t, {}); if (isRead?.(t) && !S.readList.includes(t)) S.readList.unshift(t); }
+  function dropLocal(t) { for (const L of [S.tasks, S.doneToday, S.refs, S.readList, S.fresh, S.doneList || []]) { const i = L.indexOf(t); if (i >= 0) L.splice(i, 1); } known.delete(t.id); }
+  function putBack(t) { known.set(t.id, t); applyLocal(t, {}); if (isRead?.(t) && !S.readList.includes(t)) S.readList.unshift(t); if (t.by && !S.fresh.includes(t)) S.fresh.unshift(t); }
   async function deleteTask(t) {
     if (PG?.task === t) await closePage(); else closeModal();
     dropLocal(t); refresh();
