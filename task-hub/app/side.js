@@ -16,7 +16,7 @@
     plus: `<path d="M12 5v14M5 12h14"/>`, search: `<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>`, step: `<path d="M4 19h5v-5h5V9h5V4"/>`, close: `<path d="M6 6l12 12M18 6L6 18"/>`,
   };
   const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
-  const SIDE_TABS = [["triage", "仕分け", () => 0], ["ai", "AIに答える・頼む", () => myTurn().length], ["read", "読む", () => S.readList.filter(isRead).length], ["shop", "買う", () => stockSoon().length], ["save", "節約", () => saveAlerts()], ["news", "ニュース", () => 0], ["log", "診断", () => checkBadge()], ["db", "データベース", () => 0]];
+  const SIDE_TABS = [["triage", "仕分け", () => 0], ["ai", "AIに答える・頼む", () => myTurn().length], ["read", "読む", () => S.readList.filter(isRead).length], ["shop", "買う", () => stockSoon().length], ["save", "節約", () => saveAlerts()], ["news", "ニュース", () => 0], ["log", "診断", () => checkBadge()], ["db", "データベース", () => 0], ["map", "タスク管理の地図", () => 0]];
   const SIDE_LINKS = [["https://www.notion.so/21162844acbe807ab4d9c9faa50d3f1b", "home", "ME のページ"], ["https://www.notion.so/3f662844acbe8183834dfcb4cff0883f", "map", "Notion運用マップ"]];
   const viewName = () => (S.tab === "today" ? navName(S.mev || "today") : S.tab === "db" && S.dbOpen ? S.dbOpen.name || "データベース" : S.tab === "ai" ? "AI" : SIDE_TABS.find(([k]) => k === S.tab)?.[1] || "今どこ");
   const sideWide = () => matchMedia("(min-width: 1000px)").matches;
